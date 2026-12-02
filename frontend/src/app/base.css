@@ -1,0 +1,88 @@
+:root {
+  font-family: 'Noto Sans SC', sans-serif;
+  color: #17242f;
+  background: #f3f6f7;
+  font-synthesis: none;
+  --ink: #142530;
+  --muted: #6f7f89;
+  --line: #dfe7e9;
+  --teal: #087f78;
+  --teal-dark: #096962;
+  --teal-soft: #e7f5f2;
+  --navy: #172e3a;
+}
+* {
+  box-sizing: border-box;
+}
+button,
+input,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+body {
+  margin: 0;
+  min-width: 1180px;
+  min-height: 100vh;
+  background: #f3f6f7;
+}
+:root {
+  font-family: 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+}
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  margin: 0;
+}
+button:disabled {
+  cursor: default;
+}
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+blockquote {
+  margin: 0;
+}
+ol,
+ul {
+  padding: 0;
+}
+a {
+  color: inherit;
+}
+svg {
+  display: block;
+  flex-shrink: 0;
+}
+button:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 2px solid #39a99d;
+  outline-offset: 2px;
+}
+.generic-page {
+  padding: 30px 34px 45px;
+  min-height: 100%;
+  max-width: 1500px;
+  margin: auto;
+}
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.page-heading .eyebrow {
+  display: block;
+  margin-bottom: 6px;
+}
+.with-tabs {
+  align-items: center;
+}

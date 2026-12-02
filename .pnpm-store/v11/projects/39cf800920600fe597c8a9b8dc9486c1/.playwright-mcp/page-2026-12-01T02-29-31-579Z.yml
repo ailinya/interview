@@ -1,0 +1,253 @@
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - link "知屿工作空间" [ref=e6] [cursor=pointer]:
+      - /url: /workspace
+      - img [ref=e8]
+      - generic [ref=e12]: 知屿
+    - menu "业务模块" [ref=e13]:
+      - menuitem "资料库" [ref=e14] [cursor=pointer]
+      - menuitem "资料采集" [ref=e15] [cursor=pointer]
+      - menuitem "模拟面试" [ref=e16] [cursor=pointer]
+      - menuitem [disabled]:
+        - img:
+          - img
+    - generic [ref=e17]:
+      - generic [ref=e18]:
+        - button "上传任务 1" [ref=e19] [cursor=pointer]:
+          - img [ref=e21]
+          - generic [ref=e24]: 上传任务
+          - superscript [ref=e26]:
+            - generic [ref=e28]: "1"
+        - button "查看任务通知" [ref=e29] [cursor=pointer]:
+          - img [ref=e31]
+      - generic [ref=e33]:
+        - generic [ref=e35]: 知
+        - generic [ref=e36]:
+          - strong [ref=e37]: 知屿访客
+          - generic [ref=e38]: "@demo"
+  - generic [ref=e39]:
+    - complementary [ref=e40]:
+      - generic [ref=e41]: 资料库
+      - menu "资料库" [ref=e42]:
+        - menuitem "知识库" [ref=e43] [cursor=pointer]:
+          - img [ref=e44]
+          - generic [ref=e49]: 知识库
+        - menuitem "智能问答" [ref=e50] [cursor=pointer]:
+          - img [ref=e51]
+          - generic [ref=e53]: 智能问答
+      - generic [ref=e54]:
+        - button "设置" [disabled] [ref=e55]:
+          - img
+          - generic: 设置
+        - button "个人空间" [disabled] [ref=e56]:
+          - img
+          - generic: 个人空间
+    - generic [ref=e58]:
+      - complementary "知识库目录" [ref=e59]:
+        - generic [ref=e60]:
+          - generic [ref=e61]:
+            - text: 工作空间
+            - heading "知识库" [level=2] [ref=e62]
+          - button "新建知识库" [ref=e63] [cursor=pointer]:
+            - img [ref=e64]
+        - tree "知识库目录" [ref=e68]:
+          - generic [ref=e71]:
+            - treeitem "caret-down AI 学习资料" [expanded] [selected] [ref=e72]:
+              - img "caret-down" [ref=e74] [cursor=pointer]:
+                - img [ref=e75]
+              - generic "AI 学习资料" [ref=e77] [cursor=pointer]:
+                - img [ref=e80]
+                - text: AI 学习资料
+            - treeitem "caret-down 大模型基础" [expanded] [ref=e84]:
+              - img "caret-down" [ref=e87] [cursor=pointer]:
+                - img [ref=e88]
+              - generic "大模型基础" [ref=e90] [cursor=pointer]:
+                - img [ref=e93]
+                - text: 大模型基础
+            - treeitem "Transformer 原理.pdf" [ref=e95]:
+              - generic "Transformer 原理.pdf" [ref=e98] [cursor=pointer]:
+                - img [ref=e101]
+                - text: Transformer 原理.pdf
+            - treeitem "LLM 应用指南.docx" [ref=e104]:
+              - generic "LLM 应用指南.docx" [ref=e107] [cursor=pointer]:
+                - img [ref=e110]
+                - text: LLM 应用指南.docx
+            - treeitem "caret-down RAG 实践" [expanded] [ref=e113]:
+              - img "caret-down" [ref=e116] [cursor=pointer]:
+                - img [ref=e117]
+              - generic "RAG 实践" [ref=e119] [cursor=pointer]:
+                - img [ref=e122]
+                - text: RAG 实践
+            - treeitem "caret-down 向量检索" [ref=e124]:
+              - img "caret-down" [ref=e127] [cursor=pointer]:
+                - img [ref=e128]
+              - generic "向量检索" [ref=e130] [cursor=pointer]:
+                - img [ref=e133]
+                - text: 向量检索
+            - treeitem "RAG 项目复盘.pptx" [ref=e135]:
+              - generic "RAG 项目复盘.pptx" [ref=e138] [cursor=pointer]:
+                - img [ref=e141]
+                - text: RAG 项目复盘.pptx
+            - treeitem "LangGraph 入门视频.mp4" [ref=e144]:
+              - generic "LangGraph 入门视频.mp4" [ref=e147] [cursor=pointer]:
+                - img [ref=e150]
+                - text: LangGraph 入门视频.mp4
+            - treeitem "智能体工程实践.pdf" [ref=e153]:
+              - generic "智能体工程实践.pdf" [ref=e156] [cursor=pointer]:
+                - img [ref=e159]
+                - text: 智能体工程实践.pdf
+            - treeitem "提示词设计手册.md" [ref=e162]:
+              - generic "提示词设计手册.md" [ref=e165] [cursor=pointer]:
+                - img [ref=e168]
+                - text: 提示词设计手册.md
+            - treeitem "caret-down 后端工程" [ref=e171]:
+              - img "caret-down" [ref=e173] [cursor=pointer]:
+                - img [ref=e174]
+              - generic "后端工程" [ref=e176] [cursor=pointer]:
+                - img [ref=e179]
+                - text: 后端工程
+            - treeitem "caret-down 产品设计" [ref=e183]:
+              - img "caret-down" [ref=e185] [cursor=pointer]:
+                - img [ref=e186]
+              - generic "产品设计" [ref=e188] [cursor=pointer]:
+                - img [ref=e191]
+                - text: 产品设计
+        - generic [ref=e195]:
+          - generic [ref=e196]:
+            - generic [ref=e197]: 空间用量
+            - generic [ref=e198]: 6.8 / 20 GB
+          - progressbar [ref=e199]
+          - paragraph [ref=e203]: 包含 32 份资料与 4 个视频
+      - main [ref=e204]:
+        - generic [ref=e205]:
+          - generic [ref=e206]:
+            - navigation [ref=e207]:
+              - list [ref=e208]:
+                - listitem [ref=e209]: 知识库
+                - listitem [ref=e210]: /
+                - listitem [ref=e211]: AI 学习资料
+            - generic [ref=e212]:
+              - heading "AI 学习资料" [level=1] [ref=e213]
+              - generic [ref=e214]: 5 项
+            - paragraph [ref=e215]: 集中管理资料，完成解析后即可用于问答和模拟面试。
+          - generic [ref=e216]:
+            - button "新建文件夹" [ref=e217] [cursor=pointer]:
+              - img [ref=e219]
+              - generic [ref=e221]: 新建文件夹
+            - button "上传文件" [ref=e225] [cursor=pointer]:
+              - img [ref=e227]
+              - generic [ref=e230]: 上传文件
+        - generic [ref=e231]:
+          - img [ref=e233]
+          - generic [ref=e236]:
+            - strong [ref=e237]: 这个知识库已准备好
+            - generic [ref=e238]: 4 份资料可用于检索，1 个视频正在建立索引
+          - button "前往智能问答" [ref=e239] [cursor=pointer]:
+            - generic [ref=e240]: 前往智能问答
+            - img [ref=e241]
+        - generic [ref=e243]:
+          - generic [ref=e244]:
+            - generic [ref=e245]:
+              - img [ref=e247]
+              - textbox "搜索当前目录" [ref=e250]
+            - generic [ref=e252]:
+              - generic [ref=e253]: 按更新时间排序
+              - button "筛选" [disabled] [ref=e254]:
+                - img
+              - button "更多目录操作" [disabled] [ref=e255]:
+                - img
+          - table [ref=e262]:
+            - rowgroup [ref=e270]:
+              - row "名称 类型 来源 更新时间 处理状态" [ref=e271]:
+                - columnheader "名称" [ref=e272]
+                - columnheader "类型" [ref=e273]
+                - columnheader "来源" [ref=e274]
+                - columnheader "更新时间" [ref=e275]
+                - columnheader "处理状态" [ref=e276]
+                - columnheader [ref=e277]
+            - rowgroup [ref=e278]:
+              - row "大模型基础2 个项目 文件夹 — 今天 10:24 — 大模型基础的更多操作" [ref=e279]:
+                - cell "大模型基础2 个项目" [ref=e280]:
+                  - button "大模型基础2 个项目" [ref=e281] [cursor=pointer]:
+                    - img [ref=e284]
+                    - generic [ref=e286]:
+                      - strong [ref=e287]: 大模型基础
+                      - text: 2 个项目
+                - cell "文件夹" [ref=e288]
+                - cell "—" [ref=e289]
+                - cell "今天 10:24" [ref=e290]
+                - cell "—" [ref=e291]
+                - cell "大模型基础的更多操作" [ref=e292]:
+                  - button "大模型基础的更多操作" [disabled] [ref=e293]:
+                    - generic:
+                      - img
+              - row "RAG 实践2 个项目 文件夹 — 昨天 18:42 — RAG 实践的更多操作" [ref=e294]:
+                - cell "RAG 实践2 个项目" [ref=e295]:
+                  - button "RAG 实践2 个项目" [ref=e296] [cursor=pointer]:
+                    - img [ref=e299]
+                    - generic [ref=e301]:
+                      - strong [ref=e302]: RAG 实践
+                      - text: 2 个项目
+                - cell "文件夹" [ref=e303]
+                - cell "—" [ref=e304]
+                - cell "昨天 18:42" [ref=e305]
+                - cell "—" [ref=e306]
+                - cell "RAG 实践的更多操作" [ref=e307]:
+                  - button "RAG 实践的更多操作" [disabled] [ref=e308]:
+                    - generic:
+                      - img
+              - row "LangGraph 入门视频.mp4248 MB 视频 本地上传 今天 09:17 建立索引 72% 72 LangGraph 入门视频.mp4的更多操作" [ref=e309]:
+                - cell "LangGraph 入门视频.mp4248 MB" [ref=e310]:
+                  - button "LangGraph 入门视频.mp4248 MB" [ref=e311] [cursor=pointer]:
+                    - img [ref=e314]
+                    - generic [ref=e317]:
+                      - strong [ref=e318]: LangGraph 入门视频.mp4
+                      - text: 248 MB
+                - cell "视频" [ref=e319]
+                - cell "本地上传" [ref=e320]
+                - cell "今天 09:17" [ref=e321]
+                - cell "建立索引 72% 72" [ref=e322]:
+                  - generic [ref=e323]:
+                    - generic [ref=e326]: 建立索引 72%
+                    - progressbar [ref=e327]
+                - cell "LangGraph 入门视频.mp4的更多操作" [ref=e331]:
+                  - button "LangGraph 入门视频.mp4的更多操作" [disabled] [ref=e332]:
+                    - generic:
+                      - img
+              - row "智能体工程实践.pdf8.6 MB PDF 本地上传 11月24日 可用 智能体工程实践.pdf的更多操作" [ref=e333]:
+                - cell "智能体工程实践.pdf8.6 MB" [ref=e334]:
+                  - button "智能体工程实践.pdf8.6 MB" [ref=e335] [cursor=pointer]:
+                    - img [ref=e338]
+                    - generic [ref=e341]:
+                      - strong [ref=e342]: 智能体工程实践.pdf
+                      - text: 8.6 MB
+                - cell "PDF" [ref=e343]
+                - cell "本地上传" [ref=e344]
+                - cell "11月24日" [ref=e345]
+                - cell "可用" [ref=e346]:
+                  - generic [ref=e349]: 可用
+                - cell "智能体工程实践.pdf的更多操作" [ref=e350]:
+                  - button "智能体工程实践.pdf的更多操作" [disabled] [ref=e351]:
+                    - generic:
+                      - img
+              - row "提示词设计手册.md42 KB Markdown 资料采集 11月22日 可用 提示词设计手册.md的更多操作" [ref=e352]:
+                - cell "提示词设计手册.md42 KB" [ref=e353]:
+                  - button "提示词设计手册.md42 KB" [ref=e354] [cursor=pointer]:
+                    - img [ref=e357]
+                    - generic [ref=e360]:
+                      - strong [ref=e361]: 提示词设计手册.md
+                      - text: 42 KB
+                - cell "Markdown" [ref=e362]
+                - cell "资料采集" [ref=e363]
+                - cell "11月22日" [ref=e364]
+                - cell "可用" [ref=e365]:
+                  - generic [ref=e368]: 可用
+                - cell "提示词设计手册.md的更多操作" [ref=e369]:
+                  - button "提示词设计手册.md的更多操作" [disabled] [ref=e370]:
+                    - generic:
+                      - img
+          - button "拖拽文件到这里上传至当前目录 支持 PDF、Office、Markdown、TXT 与视频" [ref=e373] [cursor=pointer]:
+            - generic [ref=e375]:
+              - img [ref=e376]
+              - text: 拖拽文件到这里上传至当前目录
+              - generic [ref=e379]: 支持 PDF、Office、Markdown、TXT 与视频

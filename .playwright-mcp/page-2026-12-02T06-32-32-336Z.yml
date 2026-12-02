@@ -1,0 +1,138 @@
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - link "知屿工作空间" [ref=e6] [cursor=pointer]:
+      - /url: /workspace
+      - img [ref=e8]
+      - generic [ref=e12]: 知屿
+    - menu "业务模块" [ref=e13]:
+      - menuitem "资料库" [ref=e14] [cursor=pointer]
+      - menuitem "资料采集" [disabled] [ref=e15]
+      - menuitem "模拟面试" [disabled] [ref=e16]
+      - menuitem [disabled]:
+        - img:
+          - img
+    - generic [ref=e17]:
+      - button "上传任务" [ref=e268] [cursor=pointer]:
+        - img [ref=e20]
+        - generic [ref=e23]: 上传任务
+      - button "账号菜单" [ref=e25] [cursor=pointer]:
+        - generic [ref=e27]: p
+        - generic [ref=e28]:
+          - strong [ref=e29]: p1formats_9fe98419
+          - generic "p1formats_9fe98419" [ref=e30]: "@p1formats_9fe98419"
+        - img [ref=e31]
+  - generic [ref=e33]:
+    - complementary [ref=e34]:
+      - generic [ref=e35]: 资料库
+      - menu "资料库" [ref=e36]:
+        - menuitem "知识库" [ref=e37] [cursor=pointer]:
+          - img [ref=e38]
+          - generic [ref=e43]: 知识库
+        - menuitem "智能问答" [ref=e44] [cursor=pointer]:
+          - img [ref=e45]
+          - generic [ref=e47]: 智能问答
+      - generic [ref=e48]:
+        - button "设置" [disabled] [ref=e49]:
+          - img
+          - generic: 设置
+        - button "个人空间" [disabled] [ref=e50]:
+          - img
+          - generic: 个人空间
+    - generic [ref=e52]:
+      - complementary "知识库侧栏" [ref=e53]:
+        - generic [ref=e54]:
+          - heading "知识库" [level=2] [ref=e55]
+          - button "新建知识库" [ref=e56] [cursor=pointer]:
+            - img [ref=e58]
+        - tree "知识库目录" [ref=e62]:
+          - generic [ref=e65]:
+            - treeitem "caret-down P1 synthetic PDF Office fixtures" [expanded] [ref=e66]:
+              - img "caret-down" [ref=e68] [cursor=pointer]:
+                - img [ref=e69]
+              - generic "P1 synthetic PDF Office fixtures" [ref=e71] [cursor=pointer]:
+                - img [ref=e74]
+                - text: P1 synthetic PDF Office fixtures
+            - treeitem "caret-down 上传按钮复验" [ref=e271]:
+              - img "caret-down" [ref=e274] [cursor=pointer]:
+                - img [ref=e275]
+              - generic "上传按钮复验" [ref=e277] [cursor=pointer]:
+                - img [ref=e280]
+                - text: 上传按钮复验
+            - treeitem "caret-down 系统选择器空目录复验" [selected] [ref=e282]:
+              - img "caret-down" [ref=e285] [cursor=pointer]:
+                - img [ref=e286]
+              - generic "系统选择器空目录复验" [ref=e288] [cursor=pointer]:
+                - img [ref=e291]
+                - text: 系统选择器空目录复验
+            - treeitem "field-notes.docx" [ref=e293]:
+              - generic "field-notes.docx" [ref=e296] [cursor=pointer]:
+                - img [ref=e299]
+                - text: field-notes.docx
+            - treeitem "water-sensor.pdf" [ref=e302]:
+              - generic "water-sensor.pdf" [ref=e305] [cursor=pointer]:
+                - img [ref=e308]
+                - text: water-sensor.pdf
+            - treeitem "workshop.pptx" [ref=e311]:
+              - generic "workshop.pptx" [ref=e314] [cursor=pointer]:
+                - img [ref=e317]
+                - text: workshop.pptx
+            - treeitem "zhiyu-p1-button-upload-check.md" [ref=e320]:
+              - generic "zhiyu-p1-button-upload-check.md" [ref=e323] [cursor=pointer]:
+                - img [ref=e326]
+                - text: zhiyu-p1-button-upload-check.md
+            - treeitem "zhiyu-p1-direct-picker.md" [ref=e329]:
+              - generic "zhiyu-p1-direct-picker.md" [ref=e332] [cursor=pointer]:
+                - img [ref=e335]
+                - text: zhiyu-p1-direct-picker.md
+      - main [ref=e78]:
+        - generic [ref=e79]:
+          - generic [ref=e80]:
+            - navigation [ref=e81]:
+              - list [ref=e82]:
+                - listitem [ref=e83]: 知识库
+                - listitem [ref=e84]: /
+                - listitem [ref=e85]:
+                  - button "P1 synthetic PDF Office fixtures" [ref=e339] [cursor=pointer]
+                - listitem [ref=e340]: /
+                - listitem [ref=e341]: 系统选择器空目录复验
+            - heading "系统选择器空目录复验" [level=1] [ref=e342]
+          - generic [ref=e88]:
+            - button "在此范围提问" [ref=e89] [cursor=pointer]:
+              - generic [ref=e90]: 在此范围提问
+            - button "重命名文件夹" [ref=e343] [cursor=pointer]:
+              - generic [ref=e92]: 重命名文件夹
+            - button "删除文件夹" [ref=e344] [cursor=pointer]:
+              - generic [ref=e94]: 删除文件夹
+            - button "新建文件夹" [ref=e95] [cursor=pointer]:
+              - img [ref=e97]
+              - generic [ref=e99]: 新建文件夹
+            - button "上传文件" [ref=e100] [cursor=pointer]:
+              - img [ref=e102]
+              - generic [ref=e105]: 上传文件
+        - generic [ref=e106]:
+          - img [ref=e107]
+          - text: 将文件拖到这里上传
+        - generic [ref=e345]:
+          - generic [ref=e347]:
+            - img [ref=e349]
+            - textbox "搜索当前目录" [ref=e352]
+          - table [ref=e360]:
+            - rowgroup [ref=e368]:
+              - row "名称 类型 来源 上传时间 处理状态 操作" [ref=e369]:
+                - columnheader "名称" [ref=e370]
+                - columnheader "类型" [ref=e371]
+                - columnheader "来源" [ref=e372]
+                - columnheader "上传时间" [ref=e373]
+                - columnheader "处理状态" [ref=e374]
+                - columnheader "操作" [ref=e375]
+            - rowgroup [ref=e376]:
+              - row "暂无数据 当前目录为空 新建文件夹 上传文件" [ref=e377]:
+                - cell "暂无数据 当前目录为空 新建文件夹 上传文件" [ref=e378]:
+                  - generic [ref=e380]:
+                    - img "暂无数据" [ref=e382]
+                    - generic [ref=e388]: 当前目录为空
+                    - generic [ref=e390]:
+                      - button "新建文件夹" [ref=e391] [cursor=pointer]:
+                        - generic [ref=e392]: 新建文件夹
+                      - button "上传文件" [active] [ref=e393] [cursor=pointer]:
+                        - generic [ref=e394]: 上传文件

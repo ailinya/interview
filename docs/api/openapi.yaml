@@ -1,0 +1,5859 @@
+openapi: "3.1.0"
+info:
+  title: "知屿 Web API"
+  version: "0.1.0"
+  description: "知屿前后端 API 契约草案，按 x-phase 标注 P0–P3。接口通过同源 FastAPI 提供。各资源及关联资源按当前用户授权，列表只返回当前用户可访问的数据。"
+servers:
+  - url: "/api/v1"
+    description: "同源业务 API"
+security:
+  - BearerAuth: []
+tags:
+  - name: "账号与会话"
+  - name: "知识库与目录"
+  - name: "文档与上传任务"
+  - name: "引用问答"
+  - name: "网页采集"
+  - name: "文章整理"
+  - name: "出题与题目集"
+  - name: "面试与报告"
+paths:
+  "/auth/register":
+    post:
+      tags:
+        - "账号与会话"
+      summary: "注册账号"
+      operationId: registerUser
+      x-phase: P0
+      description: "用户名按不区分大小写判断唯一性。注册成功后通过登录接口建立会话。"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Register"
+            example:
+              username: sample_user
+              password: example-pass-42
+              displayName: "示例用户"
+      responses:
+        "201":
+          description: "资源已创建"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+              example:
+                id: "00000000-0000-4000-8000-000000000001"
+                username: sample_user
+                displayName: "示例用户"
+                avatarUrl: null
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "409":
+          $ref: "#/components/responses/409_USERNAME_TAKEN"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "429":
+          $ref: "#/components/responses/429_RATE_LIMITED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/auth/login":
+    post:
+      tags:
+        - "账号与会话"
+      summary: "登录并建立会话"
+      operationId: loginUser
+      x-phase: P0
+      description: "验证成功后在 JSON 返回访问令牌和用户资料。如果请求附带当前有效的 Bearer 令牌，登录成功时撤销该会话。"
+      security:
+        - {}
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Login"
+      responses:
+        "200":
+          description: "操作成功"
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResult"
+              example:
+                accessToken: "<JWT>"
+                tokenType: Bearer
+                user:
+                  id: "00000000-0000-4000-8000-000000000001"
+                  username: sample_user
+                  displayName: "示例用户"
+                  avatarUrl: null
+        "401":
+          $ref: "#/components/responses/401_INVALID_CREDENTIALS"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "429":
+          $ref: "#/components/responses/429_RATE_LIMITED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/auth/me":
+    get:
+      tags:
+        - "账号与会话"
+      summary: "读取当前账号"
+      operationId: getCurrentUser
+      x-phase: P0
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+      responses:
+        "200":
+          description: "操作成功"
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+              example:
+                id: "00000000-0000-4000-8000-000000000001"
+                username: sample_user
+                displayName: "示例用户"
+                avatarUrl: null
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/auth/logout":
+    post:
+      tags:
+        - "账号与会话"
+      summary: "退出当前会话"
+      operationId: logoutUser
+      x-phase: P0
+      description: "撤销 Authorization Bearer 令牌对应的会话。缺少有效会话或重复退出时返回 204。"
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+      responses:
+        "204":
+          description: "操作成功，响应正文为空"
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/knowledge-bases":
+    get:
+      tags:
+        - "知识库与目录"
+      summary: "列出知识库"
+      operationId: listKnowledgeBases
+      x-phase: P0
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Query"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeBasePage"
+              example:
+                items:
+                  - id: "00000000-0000-4000-8000-000000000010"
+                    name: "面试资料"
+                    description: "技术面试复习笔记"
+                    createdAt: "2026-12-01T08:00:00Z"
+                    updatedAt: "2026-12-01T08:00:00Z"
+                nextCursor: null
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    post:
+      tags:
+        - "知识库与目录"
+      summary: "创建知识库"
+      operationId: createKnowledgeBase
+      x-phase: P0
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KnowledgeBaseCreate"
+      responses:
+        "201":
+          description: "资源已创建"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeBase"
+              example:
+                id: "00000000-0000-4000-8000-000000000010"
+                name: "面试资料"
+                description: "技术面试复习笔记"
+                createdAt: "2026-12-01T08:00:00Z"
+                updatedAt: "2026-12-01T08:00:00Z"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "409":
+          $ref: "#/components/responses/409_NAME_CONFLICT"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/knowledge-bases/{knowledgeBaseId}":
+    get:
+      tags:
+        - "知识库与目录"
+      summary: "读取知识库"
+      operationId: getKnowledgeBase
+      x-phase: P0
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+        - name: knowledgeBaseId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeBase"
+              example:
+                id: "00000000-0000-4000-8000-000000000010"
+                name: "面试资料"
+                description: "技术面试复习笔记"
+                createdAt: "2026-12-01T08:00:00Z"
+                updatedAt: "2026-12-01T08:00:00Z"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    patch:
+      tags:
+        - "知识库与目录"
+      summary: "更新知识库"
+      operationId: updateKnowledgeBase
+      x-phase: P0
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+        - name: knowledgeBaseId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KnowledgeBasePatch"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeBase"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_NAME_CONFLICT"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    delete:
+      tags:
+        - "知识库与目录"
+      summary: "删除空知识库"
+      operationId: deleteKnowledgeBase
+      x-phase: P0
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+        - name: knowledgeBaseId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "204":
+          description: "操作成功，响应正文为空"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_CONTAINER_NOT_EMPTY"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/knowledge-bases/{knowledgeBaseId}/folders":
+    get:
+      tags:
+        - "知识库与目录"
+      summary: "列出指定目录的直接子目录"
+      operationId: listFolders
+      x-phase: P0
+      description: "按需加载目录树。指定的父目录必须属于该知识库。"
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+        - name: knowledgeBaseId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Folder"
+        - $ref: "#/components/parameters/Query"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderPage"
+              example:
+                items:
+                  - id: "00000000-0000-4000-8000-000000000011"
+                    knowledgeBaseId: "00000000-0000-4000-8000-000000000010"
+                    parentFolderId: null
+                    name: "数据库"
+                    createdAt: "2026-12-01T08:00:00Z"
+                    updatedAt: "2026-12-01T08:00:00Z"
+                nextCursor: null
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND_COMBINED_listFolders"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    post:
+      tags:
+        - "知识库与目录"
+      summary: "创建子目录"
+      operationId: createFolder
+      x-phase: P0
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+        - name: knowledgeBaseId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FolderCreate"
+      responses:
+        "201":
+          description: "资源已创建"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Folder"
+              example:
+                id: "00000000-0000-4000-8000-000000000011"
+                knowledgeBaseId: "00000000-0000-4000-8000-000000000010"
+                parentFolderId: null
+                name: "数据库"
+                createdAt: "2026-12-01T08:00:00Z"
+                updatedAt: "2026-12-01T08:00:00Z"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND_COMBINED_createFolder"
+        "409":
+          $ref: "#/components/responses/409_NAME_CONFLICT"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/knowledge-bases/{knowledgeBaseId}/folders/{folderId}":
+    get:
+      tags:
+        - "知识库与目录"
+      summary: "读取目录"
+      operationId: getFolder
+      x-phase: P0
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+        - name: knowledgeBaseId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: folderId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Folder"
+              example:
+                id: "00000000-0000-4000-8000-000000000011"
+                knowledgeBaseId: "00000000-0000-4000-8000-000000000010"
+                parentFolderId: null
+                name: "数据库"
+                createdAt: "2026-12-01T08:00:00Z"
+                updatedAt: "2026-12-01T08:00:00Z"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    patch:
+      tags:
+        - "知识库与目录"
+      summary: "重命名目录"
+      operationId: renameFolder
+      x-phase: P0
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+        - name: knowledgeBaseId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: folderId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Rename"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Folder"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_NAME_CONFLICT"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    delete:
+      tags:
+        - "知识库与目录"
+      summary: "删除空目录"
+      operationId: deleteFolder
+      x-phase: P0
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+        - name: knowledgeBaseId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: folderId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "204":
+          description: "操作成功，响应正文为空"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_CONTAINER_NOT_EMPTY"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/knowledge-bases/{knowledgeBaseId}/documents":
+    get:
+      tags:
+        - "知识库与目录"
+      summary: "列出指定目录的直接文件"
+      operationId: listDocuments
+      x-phase: P0
+      description: "P0 提供目录文件列表。P1 接入上传和索引后返回实际文档记录。"
+      parameters:
+        - $ref: "#/components/parameters/ExpectedUserId"
+        - name: knowledgeBaseId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Folder"
+        - $ref: "#/components/parameters/Query"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentPage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND_COMBINED_listDocuments"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/documents":
+    post:
+      tags:
+        - "文档与上传任务"
+      summary: "上传单个原始文件"
+      operationId: uploadDocument
+      x-phase: P1
+      description: "原始文件和文档记录可读取后返回受理结果，Location 指向索引任务。批量上传由客户端逐文件提交。"
+      parameters:
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/DocumentUpload"
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentSubmission"
+              example:
+                documentId: "00000000-0000-4000-8000-000000000012"
+                jobId: "00000000-0000-4000-8000-000000000015"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_IDEMPOTENCY_CONFLICT"
+        "413":
+          $ref: "#/components/responses/413_FILE_TOO_LARGE"
+        "415":
+          $ref: "#/components/responses/415_UNSUPPORTED_FILE_TYPE"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/documents/{documentId}":
+    get:
+      tags:
+        - "文档与上传任务"
+      summary: "读取文档元数据"
+      operationId: getDocument
+      x-phase: P1
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    delete:
+      tags:
+        - "文档与上传任务"
+      summary: "删除文档并撤销检索可见性"
+      operationId: deleteDocument
+      x-phase: P1
+      description: "删除成功时停止新引用与检索。索引与对象的清理由后台完成。已签发的对象 URL 在有效期内可能继续可用。"
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "204":
+          description: "操作成功，响应正文为空"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/documents/{documentId}/content":
+    get:
+      tags:
+        - "文档与上传任务"
+      summary: "打开或下载原文件"
+      operationId: openDocumentContent
+      x-phase: P1
+      description: "访问时核对所有权并签发短期地址。浏览器以 Accept: application/json 获取地址后直接加载媒体。默认返回 303。视频目标支持 Range 请求，定位时间由播放器使用引用的 startMs。"
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: disposition
+          in: query
+          schema:
+            type: string
+            enum:
+              - inline
+              - attachment
+            default: inline
+          description: "文件展示方式。"
+      responses:
+        "200":
+          description: "当 Accept 为 application/json 时返回短期对象地址"
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [url]
+                properties:
+                  url:
+                    type: string
+                    format: uri
+        "303":
+          description: "已授权，跳转到短期对象地址"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/documents/{documentId}/reindex":
+    post:
+      tags:
+        - "文档与上传任务"
+      summary: "为文档创建重建索引任务"
+      operationId: reindexDocument
+      x-phase: P1
+      description: "已有可检索版本在新版本成功发布前继续使用。已有执行中的任务时复用其任务标识。"
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentSubmission"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_INVALID_STATE_COMBINED_reindexDocument"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/documents/jobs":
+    get:
+      tags:
+        - "文档与上传任务"
+      summary: "查询上传与索引任务列表"
+      operationId: listDocumentJobs
+      x-phase: P1
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: documentId
+          in: query
+          schema:
+            $ref: "#/components/schemas/Id"
+          description: "按文档过滤。"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/JobStatus"
+          description: "按任务状态过滤。"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentJobPage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/documents/jobs/{jobId}":
+    get:
+      tags:
+        - "文档与上传任务"
+      summary: "读取索引任务状态"
+      operationId: getDocumentJob
+      x-phase: P1
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentJob"
+              example:
+                id: "00000000-0000-4000-8000-000000000015"
+                documentId: "00000000-0000-4000-8000-000000000012"
+                status: failed
+                stage: text_index
+                progressPercent: 76
+                attempt: 1
+                failure:
+                  code: TEXT_INDEX_UNAVAILABLE
+                  message: "全文索引暂不可用，可重试本次索引。"
+                  retryable: true
+                createdAt: "2026-12-01T08:00:00Z"
+                startedAt: "2026-12-01T08:00:00Z"
+                finishedAt: "2026-12-01T08:00:00Z"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/documents/jobs/{jobId}/retry":
+    post:
+      tags:
+        - "文档与上传任务"
+      summary: "重试索引任务失败阶段"
+      operationId: retryDocumentJob
+      x-phase: P1
+      description: "失败可重试时复用任务 ID 并增加 attempt。过期版本、删除文档及不可重试的任务无法重试。"
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentJob"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_INVALID_STATE_COMBINED_retryDocumentJob"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/knowledge-chat/sessions":
+    get:
+      tags:
+        - "引用问答"
+      summary: "读取问答会话列表"
+      operationId: listChatSessions
+      x-phase: P1
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSessionPage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    post:
+      tags:
+        - "引用问答"
+      summary: "创建问答会话"
+      operationId: createChatSession
+      x-phase: P1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatSessionCreate"
+      responses:
+        "201":
+          description: "资源已创建"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSession"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/knowledge-chat/sessions/{sessionId}":
+    get:
+      tags:
+        - "引用问答"
+      summary: "读取问答会话"
+      operationId: getChatSession
+      x-phase: P1
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSession"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    delete:
+      tags:
+        - "引用问答"
+      summary: "删除问答会话"
+      operationId: deleteChatSession
+      x-phase: P1
+      description: "撤销历史和当前会话的访问，并清理近期上下文缓存。"
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "204":
+          description: "操作成功，响应正文为空"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/knowledge-chat/sessions/{sessionId}/turns":
+    get:
+      tags:
+        - "引用问答"
+      summary: "按对话顺序读取历史问答"
+      operationId: listChatTurns
+      x-phase: P1
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatTurnPage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    post:
+      tags:
+        - "引用问答"
+      summary: "提交本轮问题"
+      operationId: submitChatTurn
+      x-phase: P1
+      description: "保存原问题、选定范围和联网许可后安排生成。一个会话同一时间仅推进一轮。文件夹范围包含可访问的后代。联网默认关闭，公开检索词不得包含私有正文或记忆。"
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatTurnCreate"
+            example:
+              question: "这段视频如何解释倒排索引？"
+              scope:
+                type: document
+                documentId: "00000000-0000-4000-8000-000000000012"
+              allowWeb: false
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatTurn"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND_COMBINED_submitChatTurn"
+        "409":
+          $ref: "#/components/responses/409_CHAT_TURN_RUNNING_COMBINED_submitChatTurn"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "429":
+          $ref: "#/components/responses/429_RATE_LIMITED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/knowledge-chat/sessions/{sessionId}/turns/{turnId}":
+    get:
+      tags:
+        - "引用问答"
+      summary: "读取问答生成状态和引用"
+      operationId: getChatTurn
+      x-phase: P1
+      description: "资料证据不足可能是成功结果，前端展示 evidenceStatus。引用按生成时的已授权片段保存，打开原文件时再次校验权限。若原文件已删除或不可见，历史结果移除对应引用并遮蔽相关摘录。"
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: turnId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatTurn"
+              example:
+                id: "00000000-0000-4000-8000-000000000060"
+                sessionId: "00000000-0000-4000-8000-000000000061"
+                questionMessageId: "00000000-0000-4000-8000-000000000062"
+                question: "这段视频如何解释倒排索引？"
+                scope:
+                  type: document
+                  documentId: "00000000-0000-4000-8000-000000000012"
+                allowWeb: false
+                status: succeeded
+                answer:
+                  messageId: "00000000-0000-4000-8000-000000000063"
+                  content: "视频以关键词关联文档列表来说明倒排索引。[1]"
+                  evidenceStatus: supported
+                  citations:
+                    - id: "00000000-0000-4000-8000-000000000064"
+                      sourceType: video
+                      title: "检索基础"
+                      excerpt: "每个关键词对应一组文档编号。"
+                      documentId: "00000000-0000-4000-8000-000000000012"
+                      documentVersionId: "00000000-0000-4000-8000-000000000013"
+                      chunkId: "00000000-0000-4000-8000-000000000014"
+                      startMs: 56000
+                      endMs: 67000
+                failure: null
+                createdAt: "2026-12-01T08:00:00Z"
+                finishedAt: "2026-12-01T08:00:00Z"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/knowledge-chat/sessions/{sessionId}/turns/{turnId}/retry":
+    post:
+      tags:
+        - "引用问答"
+      summary: "用原问题和范围重试问答"
+      operationId: retryChatTurn
+      x-phase: P1
+      description: "仅可重试最后一轮可重试失败。复用本轮 ID 和用户消息，重新验证范围及权限。"
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: turnId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatTurn"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND_COMBINED_retryChatTurn"
+        "409":
+          $ref: "#/components/responses/409_CHAT_TURN_RUNNING_COMBINED_retryChatTurn"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/collection-tasks":
+    get:
+      tags:
+        - "网页采集"
+      summary: "列出采集任务"
+      operationId: listCollectionTasks
+      x-phase: P2
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionTaskPage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    post:
+      tags:
+        - "网页采集"
+      summary: "提交网页采集目标"
+      operationId: createCollectionTask
+      x-phase: P2
+      parameters:
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectionCreate"
+            example:
+              inputType: keywords
+              keywords: "PostgreSQL 事务隔离"
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionTask"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "409":
+          $ref: "#/components/responses/409_IDEMPOTENCY_CONFLICT"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "429":
+          $ref: "#/components/responses/429_RATE_LIMITED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/collection-tasks/{taskId}":
+    get:
+      tags:
+        - "网页采集"
+      summary: "查看采集状态与结果概览"
+      operationId: getCollectionTask
+      x-phase: P2
+      description: "成功完成后用 resultStatus 区分完整结果、部分结果和无匹配结果。可用文章及失败明细通过关联接口读取。"
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionTask"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/collection-tasks/{taskId}/retry":
+    post:
+      tags:
+        - "网页采集"
+      summary: "重试采集任务"
+      operationId: retryCollectionTask
+      x-phase: P2
+      description: "任务失败且可重试，或部分来源失败时复用任务 ID。保留已获取内容及既有工具调用记录。"
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionTask"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_INVALID_STATE_COMBINED_retryCollectionTask"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/collection-tasks/{taskId}/tool-calls":
+    get:
+      tags:
+        - "网页采集"
+      summary: "查看实际工具调用记录"
+      operationId: listCollectionToolCalls
+      x-phase: P2
+      description: "按实际调用登记顺序为每次调用分配 sequence，并按 sequence 升序返回。重复调用及重试使用独立记录。"
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ToolCallPage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/collection-tasks/{taskId}/materials":
+    get:
+      tags:
+        - "网页采集"
+      summary: "读取采集任务的可用候选文章"
+      operationId: listCollectionTaskMaterials
+      x-phase: P2
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaterialPage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/collected-materials":
+    get:
+      tags:
+        - "网页采集"
+      summary: "检索已采集素材"
+      operationId: listCollectedMaterials
+      x-phase: P2
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Query"
+        - name: favorite
+          in: query
+          schema:
+            type: boolean
+          description: "按收藏状态过滤。"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaterialPage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/collected-materials/{materialId}":
+    get:
+      tags:
+        - "网页采集"
+      summary: "读取素材正文和原始来源"
+      operationId: getCollectedMaterial
+      x-phase: P2
+      parameters:
+        - name: materialId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    patch:
+      tags:
+        - "网页采集"
+      summary: "设置素材收藏状态"
+      operationId: setMaterialFavorite
+      x-phase: P2
+      parameters:
+        - name: materialId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FavoritePatch"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaterialSummary"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/material-organizations":
+    post:
+      tags:
+        - "文章整理"
+      summary: "提交 Markdown 整理任务"
+      operationId: createOrganization
+      x-phase: P2
+      parameters:
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationCreate"
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationTask"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_IDEMPOTENCY_CONFLICT"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "429":
+          $ref: "#/components/responses/429_RATE_LIMITED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/material-organizations/{taskId}":
+    get:
+      tags:
+        - "文章整理"
+      summary: "读取整理进度和生成文章 ID"
+      operationId: getOrganization
+      x-phase: P2
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationTask"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/material-organizations/{taskId}/retry":
+    post:
+      tags:
+        - "文章整理"
+      summary: "重试整理任务"
+      operationId: retryOrganization
+      x-phase: P2
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationTask"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND_COMBINED_retryOrganization"
+        "409":
+          $ref: "#/components/responses/409_INVALID_STATE_COMBINED_retryOrganization"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/articles":
+    get:
+      tags:
+        - "文章整理"
+      summary: "搜索及列出整理文章"
+      operationId: listArticles
+      x-phase: P2
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Query"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArticlePage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/articles/batch-delete":
+    post:
+      tags:
+        - "文章整理"
+      summary: "批量删除整理文章"
+      operationId: deleteArticles
+      x-phase: P2
+      description: "按显式 ID 集合或当前账号的全部文章删除。指定列表须全部可见，校验失败时整个请求失败。全量删除忽略列表搜索条件。已导入的知识库文档保留其导入版本。"
+      parameters:
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArticleDeletion"
+            example:
+              scope: selected
+              articleIds:
+                - "00000000-0000-4000-8000-000000000040"
+                - "00000000-0000-4000-8000-000000000041"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArticleDeletionResult"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_IDEMPOTENCY_CONFLICT"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/articles/{articleId}":
+    get:
+      tags:
+        - "文章整理"
+      summary: "读取当前文章版本"
+      operationId: getArticle
+      x-phase: P2
+      parameters:
+        - name: articleId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    patch:
+      tags:
+        - "文章整理"
+      summary: "保存标题或 Markdown 新版本"
+      operationId: updateArticle
+      x-phase: P2
+      description: "事务内比对强 ETag。并发版本已变更时返回 412，前端保留本地草稿并重新读取服务端版本。相同内容无需生成新版本。"
+      parameters:
+        - name: articleId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArticlePatch"
+            example:
+              title: "事务隔离笔记"
+              markdown: "# 事务隔离\n\n重点是可重复读。"
+      responses:
+        "200":
+          description: "操作成功"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "412":
+          $ref: "#/components/responses/412_ARTICLE_VERSION_CONFLICT"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "428":
+          $ref: "#/components/responses/428_ARTICLE_VERSION_REQUIRED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    delete:
+      tags:
+        - "文章整理"
+      summary: "删除整理文章"
+      operationId: deleteArticle
+      x-phase: P2
+      description: "已导入的知识库文档保留其导入版本。"
+      parameters:
+        - name: articleId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "204":
+          description: "操作成功，响应正文为空"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/articles/{articleId}/versions":
+    get:
+      tags:
+        - "文章整理"
+      summary: "读取文章版本列表"
+      operationId: listArticleVersions
+      x-phase: P2
+      parameters:
+        - name: articleId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArticleVersionPage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/articles/{articleId}/versions/{articleVersionId}":
+    get:
+      tags:
+        - "文章整理"
+      summary: "读取指定版本正文及原始来源"
+      operationId: getArticleVersion
+      x-phase: P2
+      parameters:
+        - name: articleId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: articleVersionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArticleVersion"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/articles/{articleId}/imports":
+    post:
+      tags:
+        - "文章整理"
+      summary: "把指定文章版本导入已选目录"
+      operationId: importArticleVersion
+      x-phase: P2
+      description: "首次受理返回 202。相同文章版本与目录重复导入时返回 200 并复用有效文档和索引任务。将 folderId 显式设为 null 表示选择根目录。"
+      parameters:
+        - name: articleId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArticleImport"
+            example:
+              articleVersionId: "00000000-0000-4000-8000-000000000042"
+              knowledgeBaseId: "00000000-0000-4000-8000-000000000010"
+              folderId: "00000000-0000-4000-8000-000000000011"
+      responses:
+        "200":
+          description: "操作成功"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentSubmission"
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentSubmission"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND_COMBINED_importArticleVersion"
+        "409":
+          $ref: "#/components/responses/409_IDEMPOTENCY_CONFLICT"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/questions/generations":
+    post:
+      tags:
+        - "出题与题目集"
+      summary: "按资料范围或主题提交出题任务"
+      operationId: createQuestionGeneration
+      x-phase: P3
+      description: "资料模式按当前授权与已发布版本检索。自定义主题用于独立出题。"
+      parameters:
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionGenerationCreate"
+            example:
+              source:
+                type: topic
+                topic: "PostgreSQL 事务隔离"
+              count: 3
+              difficulty: medium
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionGeneration"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_IDEMPOTENCY_CONFLICT"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "429":
+          $ref: "#/components/responses/429_RATE_LIMITED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/questions/generations/{generationId}":
+    get:
+      tags:
+        - "出题与题目集"
+      summary: "查询出题进度和生成结果"
+      operationId: getQuestionGeneration
+      x-phase: P3
+      description: "成功后返回候选题及资料引用。"
+      parameters:
+        - name: generationId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionGeneration"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/questions/generations/{generationId}/retry":
+    post:
+      tags:
+        - "出题与题目集"
+      summary: "重试失败的出题任务"
+      operationId: retryQuestionGeneration
+      x-phase: P3
+      parameters:
+        - name: generationId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionGeneration"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND_COMBINED_retryQuestionGeneration"
+        "409":
+          $ref: "#/components/responses/409_INVALID_STATE_COMBINED_retryQuestionGeneration"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/saved-questions":
+    get:
+      tags:
+        - "出题与题目集"
+      summary: "搜索和筛选已保存题目"
+      operationId: listSavedQuestions
+      x-phase: P3
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Query"
+        - name: sourceType
+          in: query
+          schema:
+            type: string
+            enum:
+              - knowledge_base
+              - folder
+              - document
+              - topic
+          description: "按来源类型过滤。"
+        - name: knowledgePoint
+          in: query
+          schema:
+            type: string
+            maxLength: 120
+            minLength: 1
+          description: "按知识点过滤。"
+        - name: difficulty
+          in: query
+          schema:
+            $ref: "#/components/schemas/Difficulty"
+          description: "按难度过滤。"
+        - name: questionType
+          in: query
+          schema:
+            type: string
+            maxLength: 80
+            minLength: 1
+          description: "按题型过滤。"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionPage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    post:
+      tags:
+        - "出题与题目集"
+      summary: "保存生成结果中的单道题"
+      operationId: saveQuestion
+      x-phase: P3
+      description: "返回保存后的题目 ID。重复收藏同一道生成题时返回已经保存的记录。"
+      parameters:
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedQuestionCreate"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+        "201":
+          description: "资源已创建"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_IDEMPOTENCY_CONFLICT"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/saved-questions/{questionId}":
+    get:
+      tags:
+        - "出题与题目集"
+      summary: "查看已保存题目及评分标准"
+      operationId: getSavedQuestion
+      x-phase: P3
+      parameters:
+        - name: questionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    patch:
+      tags:
+        - "出题与题目集"
+      summary: "编辑已保存题目"
+      operationId: updateSavedQuestion
+      x-phase: P3
+      parameters:
+        - name: questionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedQuestionPatch"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    delete:
+      tags:
+        - "出题与题目集"
+      summary: "删除未被题目集引用的已保存题目"
+      operationId: deleteSavedQuestion
+      x-phase: P3
+      description: "已创建面试场次保留其快照。"
+      parameters:
+        - name: questionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "204":
+          description: "操作成功，响应正文为空"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_QUESTION_IN_USE"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/question-sets":
+    get:
+      tags:
+        - "出题与题目集"
+      summary: "列出已保存的题目集"
+      operationId: listQuestionSets
+      x-phase: P3
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Query"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionSetPage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    post:
+      tags:
+        - "出题与题目集"
+      summary: "按指定顺序保存题目集"
+      operationId: createQuestionSet
+      x-phase: P3
+      description: "接受当前账号的生成题或已保存题。按请求顺序建立题目集，需要持久化的候选题在同一事务内保存。"
+      parameters:
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionSetCreate"
+            example:
+              name: "数据库面试练习"
+              questionIds:
+                - "00000000-0000-4000-8000-000000000071"
+                - "00000000-0000-4000-8000-000000000072"
+      responses:
+        "201":
+          description: "资源已创建"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionSet"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_IDEMPOTENCY_CONFLICT"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/question-sets/{questionSetId}":
+    get:
+      tags:
+        - "出题与题目集"
+      summary: "按顺序读取题目集"
+      operationId: getQuestionSet
+      x-phase: P3
+      parameters:
+        - name: questionSetId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionSet"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    patch:
+      tags:
+        - "出题与题目集"
+      summary: "更新题目集名称或题目顺序"
+      operationId: updateQuestionSet
+      x-phase: P3
+      parameters:
+        - name: questionSetId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionSetPatch"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionSet"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND_COMBINED_updateQuestionSet"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    delete:
+      tags:
+        - "出题与题目集"
+      summary: "删除题目集"
+      operationId: deleteQuestionSet
+      x-phase: P3
+      description: "已创建场次保留其题目快照。"
+      parameters:
+        - name: questionSetId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "204":
+          description: "操作成功，响应正文为空"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/interviews":
+    get:
+      tags:
+        - "面试与报告"
+      summary: "列出可续答和可查看报告的场次"
+      operationId: listInterviews
+      x-phase: P3
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/InterviewStatus"
+          description: "按面试状态过滤。"
+        - name: questionSetId
+          in: query
+          schema:
+            $ref: "#/components/schemas/Id"
+          description: "按题目集过滤。"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewPage"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+    post:
+      tags:
+        - "面试与报告"
+      summary: "创建场次并保存题目快照"
+      operationId: createInterview
+      x-phase: P3
+      description: "可以从题目集、单次生成结果、所选已保存题目创建。题目集按保存顺序复制，指定题目列表按提交顺序复制。答案和评分规则由服务端保存为场次快照。"
+      parameters:
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewCreate"
+            example:
+              sourceType: question_set
+              questionSetId: "00000000-0000-4000-8000-000000000070"
+      responses:
+        "201":
+          description: "资源已创建"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_INVALID_STATE_COMBINED_createInterview"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/interviews/{interviewId}":
+    get:
+      tags:
+        - "面试与报告"
+      summary: "恢复原面试场次、回答及进度"
+      operationId: getInterview
+      x-phase: P3
+      description: "currentQuestionId 指向首道未提交题。评审阶段根据 status、各答案和 evaluationId 展示对应状态。"
+      parameters:
+        - name: interviewId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/audio":
+    post:
+      tags:
+        - "面试与报告"
+      summary: "上传单题录音文件"
+      operationId: uploadAnswerAudio
+      x-phase: P3
+      description: "上传成功后保存待提交录音。提交回答时引用返回的 ID，录音只能绑定到指定账号、场次和场次题目。未提交的录音按有效期清理。"
+      parameters:
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/AudioUpload"
+      responses:
+        "201":
+          description: "资源已创建"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AudioRecording"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_INVALID_STATE_COMBINED_uploadAnswerAudio"
+        "413":
+          $ref: "#/components/responses/413_FILE_TOO_LARGE"
+        "415":
+          $ref: "#/components/responses/415_UNSUPPORTED_FILE_TYPE"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/audio/{audioId}":
+    get:
+      tags:
+        - "面试与报告"
+      summary: "读取录音对象元数据"
+      operationId: getAnswerAudio
+      x-phase: P3
+      parameters:
+        - name: audioId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AudioRecording"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/audio/{audioId}/content":
+    get:
+      tags:
+        - "面试与报告"
+      summary: "打开鉴权后的录音播放地址"
+      operationId: openAnswerAudio
+      x-phase: P3
+      parameters:
+        - name: audioId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "303":
+          description: "已授权，跳转到短期对象地址"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/interviews/{interviewId}/questions/{interviewQuestionId}/answer":
+    put:
+      tags:
+        - "面试与报告"
+      summary: "提交此题的文字或已上传录音"
+      operationId: submitInterviewAnswer
+      x-phase: P3
+      description: "以场次和场次题目去重。重放相同回答返回 200，提交不同回答返回 409。录音首次提交时登记转写任务，响应成功后即可继续回答下一题。"
+      parameters:
+        - name: interviewId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: interviewQuestionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerCreate"
+            example:
+              mode: audio
+              audioId: "00000000-0000-4000-8000-000000000083"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Answer"
+        "201":
+          description: "资源已创建"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Answer"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND_COMBINED_submitInterviewAnswer"
+        "409":
+          $ref: "#/components/responses/409_AUDIO_BINDING_CONFLICT_COMBINED_submitInterviewAnswer"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/answers/{answerId}":
+    get:
+      tags:
+        - "面试与报告"
+      summary: "查询回答及当前转写状态"
+      operationId: getInterviewAnswer
+      x-phase: P3
+      parameters:
+        - name: answerId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Answer"
+              example:
+                id: "00000000-0000-4000-8000-000000000082"
+                interviewQuestionId: "00000000-0000-4000-8000-000000000081"
+                mode: audio
+                audioId: "00000000-0000-4000-8000-000000000083"
+                status: ready
+                text: "可重复读在事务中通过一致性快照读取数据。"
+                textSource: corrected
+                transcriptionJobId: "00000000-0000-4000-8000-000000000084"
+                failure: null
+                submittedAt: "2026-12-01T08:00:00Z"
+                updatedAt: "2026-12-01T08:00:00Z"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/answers/{answerId}/transcription":
+    get:
+      tags:
+        - "面试与报告"
+      summary: "读取转写任务状态"
+      operationId: getAnswerTranscription
+      x-phase: P3
+      parameters:
+        - name: answerId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscriptionJob"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/answers/{answerId}/transcription/retry":
+    post:
+      tags:
+        - "面试与报告"
+      summary: "复用原始录音重试转写"
+      operationId: retryAnswerTranscription
+      x-phase: P3
+      parameters:
+        - name: answerId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscriptionJob"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_EVALUATION_INPUT_LOCKED_COMBINED_retryAnswerTranscription"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/answers/{answerId}/transcript":
+    put:
+      tags:
+        - "面试与报告"
+      summary: "为录音回答保存修正文本"
+      operationId: correctAnswerTranscript
+      x-phase: P3
+      description: "修正文优先于转写结果。评审输入冻结后返回 409。迟到的 ASR 结果无法覆盖修正文。"
+      parameters:
+        - name: answerId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TranscriptCorrection"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Answer"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_EVALUATION_INPUT_LOCKED_COMBINED_correctAnswerTranscript"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/interviews/{interviewId}/finish":
+    post:
+      tags:
+        - "面试与报告"
+      summary: "登记完成请求并等待评审就绪"
+      operationId: finishInterview
+      x-phase: P3
+      description: "题目均已提交后登记完成请求。等待可用文本或评审期间返回 202，已评审完成返回 200。评审失败时返回当前场次状态，由重试接口恢复。并发完成和转写回调只触发一份评审。"
+      parameters:
+        - name: interviewId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_ANSWERS_MISSING"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/evaluations/{evaluationId}":
+    get:
+      tags:
+        - "面试与报告"
+      summary: "读取评审状态和结构化报告"
+      operationId: getEvaluation
+      x-phase: P3
+      parameters:
+        - name: evaluationId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "操作成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+              example:
+                id: "00000000-0000-4000-8000-000000000089"
+                interviewId: "00000000-0000-4000-8000-000000000080"
+                status: succeeded
+                report:
+                  overallScore: 85
+                  summary: "能够说明事务隔离的基本概念。"
+                  scoreDetail:
+                    accuracy: 85
+                    completeness: 80
+                    clarity: 90
+                  suggestions:
+                    - "补充可重复读的并发示例。"
+                  answers:
+                    - interviewQuestionId: "00000000-0000-4000-8000-000000000081"
+                      answerId: "00000000-0000-4000-8000-000000000082"
+                      score: 85
+                      scoreDetail:
+                        accuracy: 85
+                        completeness: 80
+                        clarity: 90
+                      rationale: "概念正确，缺少验证示例。"
+                      masteredPoints:
+                        - "事务隔离"
+                      missingPoints:
+                        - "并发验证"
+                      suggestions:
+                        - "给出两个事务的执行顺序。"
+                      citations: []
+                failure: null
+                updatedAt: "2026-12-01T08:00:00Z"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/evaluations/{evaluationId}/retry":
+    post:
+      tags:
+        - "面试与报告"
+      summary: "使用原冻结输入重试评审"
+      operationId: retryEvaluation
+      x-phase: P3
+      parameters:
+        - name: evaluationId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "202":
+          description: "已受理，处理进度由查询接口返回"
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "403":
+          $ref: "#/components/responses/403_UNTRUSTED_ORIGIN"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/409_INVALID_STATE_COMBINED_retryEvaluation"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "登录返回的 JWT，通过 Authorization 请求头传递。"
+  headers:
+    WwwAuthenticate:
+      description: "受保护资源要求使用 Bearer 鉴权。"
+      schema:
+        type: string
+        const: Bearer
+    ETag:
+      description: "文章当前版本的强 ETag。"
+      schema:
+        type: string
+      example: "\"v3\""
+    RetryAfter:
+      description: "建议等待的秒数。"
+      schema:
+        type: integer
+        minimum: 0
+    Location:
+      description: "资源操作返回同源相对地址。303 原文件或音频预览返回短期签名 URL。"
+      schema:
+        type: string
+        format: uri-reference
+    CacheControl:
+      description: "身份、签名或其他敏感响应使用 no-store。"
+      schema:
+        type: string
+      example: no-store
+  parameters:
+    ExpectedUserId:
+      name: X-Expected-User-Id
+      in: header
+      required: false
+      description: "浏览器可传入当前工作台会话的用户 ID。Bearer 令牌对应的用户与此 ID 不匹配时返回 401 AUTH_REQUIRED，且不会执行操作。恢复身份时可省略此头。"
+      schema:
+        type: string
+    Cursor:
+      name: cursor
+      in: query
+      description: "使用上一页返回的 nextCursor，保持原筛选条件。"
+      schema:
+        type: string
+        maxLength: 1024
+    Limit:
+      name: limit
+      in: query
+      description: "每页数量。"
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Query:
+      name: q
+      in: query
+      description: "按名称或标题搜索。"
+      schema:
+        type: string
+        maxLength: 200
+        minLength: 1
+    Folder:
+      name: folderId
+      in: query
+      description: "文件夹 ID。省略时选择知识库根目录。"
+      schema:
+        $ref: "#/components/schemas/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: "同一次操作重试时复用此值。相同账号、操作、路径和键绑定同一请求及结果。 从首次受理起至少保留 24 小时。"
+      schema:
+        type: string
+        maxLength: 128
+        minLength: 1
+        pattern: "^[A-Za-z0-9._:-]+$"
+      example: ed6fbb70-1edb-4f10-bd2a-f20a20761a69
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: "使用最近一次读取或保存返回的强 ETag。"
+      schema:
+        type: string
+        maxLength: 128
+        minLength: 1
+      example: "\"v3\""
+  schemas:
+    Id:
+      type: string
+      format: uuid
+    DateTime:
+      type: string
+      format: date-time
+      description: "RFC 3339 UTC 时间，使用 Z 后缀。"
+    Name:
+      type: string
+      maxLength: 120
+      minLength: 1
+      pattern: "\\S"
+    Problem:
+      type: object
+      additionalProperties: true
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        code:
+          type: string
+          maxLength: 80
+          pattern: "^[A-Z][A-Z0-9_]*$"
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        requestId:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              location:
+                type: string
+                enum:
+                  - body
+                  - path
+                  - query
+                  - header
+              field:
+                type: string
+              message:
+                type: string
+                maxLength: 256
+                minLength: 1
+            required:
+              - location
+              - field
+              - message
+      required:
+        - type
+        - title
+        - status
+        - code
+    Login:
+      type: object
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          maxLength: 64
+          minLength: 1
+        password:
+          type: string
+          maxLength: 256
+          minLength: 1
+          writeOnly: true
+      required:
+        - username
+        - password
+    Register:
+      type: object
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          maxLength: 64
+          minLength: 3
+          pattern: "^[A-Za-z0-9_.-]+$"
+        password:
+          type: string
+          maxLength: 256
+          minLength: 8
+          writeOnly: true
+        displayName:
+          $ref: "#/components/schemas/Name"
+      required:
+        - username
+        - password
+    LoginResult:
+      type: object
+      additionalProperties: false
+      properties:
+        accessToken:
+          type: string
+          minLength: 1
+          description: "服务端签发的 JWT。"
+        tokenType:
+          const: Bearer
+        user:
+          $ref: "#/components/schemas/User"
+      required:
+        - accessToken
+        - tokenType
+        - user
+    User:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        username:
+          type: string
+          maxLength: 64
+          minLength: 1
+        displayName:
+          $ref: "#/components/schemas/Name"
+        avatarUrl:
+          anyOf:
+            - type: string
+              format: uri
+            - type: "null"
+      required:
+        - id
+        - username
+        - displayName
+        - avatarUrl
+    KnowledgeBase:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          $ref: "#/components/schemas/Name"
+        description:
+          type: string
+          maxLength: 2000
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - name
+        - description
+        - createdAt
+        - updatedAt
+    KnowledgeBaseCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: "#/components/schemas/Name"
+        description:
+          type: string
+          maxLength: 2000
+      required:
+        - name
+    KnowledgeBasePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: "#/components/schemas/Name"
+        description:
+          type: string
+          maxLength: 2000
+      minProperties: 1
+    KnowledgeBasePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/KnowledgeBase"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    Folder:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        knowledgeBaseId:
+          $ref: "#/components/schemas/Id"
+        parentFolderId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        name:
+          $ref: "#/components/schemas/Name"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - knowledgeBaseId
+        - parentFolderId
+        - name
+        - createdAt
+        - updatedAt
+    FolderCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        parentFolderId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        name:
+          $ref: "#/components/schemas/Name"
+      required:
+        - name
+    Rename:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: "#/components/schemas/Name"
+      required:
+        - name
+    FolderPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Folder"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    DocumentKind:
+      type: string
+      enum:
+        - pdf
+        - word
+        - powerpoint
+        - markdown
+        - video
+    Document:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        knowledgeBaseId:
+          $ref: "#/components/schemas/Id"
+        folderId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        name:
+          type: string
+          maxLength: 255
+          minLength: 1
+        originalFilename:
+          type: string
+          maxLength: 255
+          minLength: 1
+        kind:
+          $ref: "#/components/schemas/DocumentKind"
+        mediaType:
+          type: string
+          maxLength: 255
+          minLength: 1
+        sizeBytes:
+          type: integer
+          minimum: 1
+        source:
+          type: string
+          enum:
+            - upload
+            - article_import
+        processingStatus:
+          type: string
+          enum:
+            - pending
+            - running
+            - ready
+            - failed
+        publishedVersionId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+          description: "首次发布前为 null。重建期间可继续指向可检索的旧版本。"
+        latestJobId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - knowledgeBaseId
+        - folderId
+        - name
+        - originalFilename
+        - kind
+        - mediaType
+        - sizeBytes
+        - source
+        - processingStatus
+        - publishedVersionId
+        - latestJobId
+        - createdAt
+        - updatedAt
+    DocumentPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Document"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    DocumentUpload:
+      type: object
+      additionalProperties: false
+      properties:
+        knowledgeBaseId:
+          $ref: "#/components/schemas/Id"
+        folderId:
+          $ref: "#/components/schemas/Id"
+        file:
+          type: string
+          format: binary
+          description: "一个原始文件。省略 folderId 时上传到知识库根目录。"
+      required:
+        - knowledgeBaseId
+        - file
+    JobStatus:
+      type: string
+      enum:
+        - pending
+        - running
+        - succeeded
+        - failed
+        - cancelled
+    JobFailure:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 80
+          pattern: "^[A-Z][A-Z0-9_]*$"
+        message:
+          type: string
+          maxLength: 1000
+          minLength: 1
+        retryable:
+          type: boolean
+      required:
+        - code
+        - message
+        - retryable
+      description: "对用户可见的错误摘要。"
+    DocumentJob:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        documentId:
+          $ref: "#/components/schemas/Id"
+        status:
+          $ref: "#/components/schemas/JobStatus"
+        stage:
+          type: string
+          enum:
+            - queued
+            - parse
+            - chunk
+            - embed
+            - vector_index
+            - text_index
+            - publish
+        progressPercent:
+          anyOf:
+            - type: integer
+              minimum: 0
+              maximum: 100
+            - type: "null"
+        attempt:
+          type: integer
+          minimum: 1
+        failure:
+          anyOf:
+            - $ref: "#/components/schemas/JobFailure"
+            - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        startedAt:
+          anyOf:
+            - $ref: "#/components/schemas/DateTime"
+            - type: "null"
+        finishedAt:
+          anyOf:
+            - $ref: "#/components/schemas/DateTime"
+            - type: "null"
+      required:
+        - id
+        - documentId
+        - status
+        - stage
+        - progressPercent
+        - attempt
+        - failure
+        - createdAt
+        - startedAt
+        - finishedAt
+    DocumentJobPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentJob"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    DocumentSubmission:
+      type: object
+      additionalProperties: false
+      properties:
+        documentId:
+          $ref: "#/components/schemas/Id"
+        jobId:
+          $ref: "#/components/schemas/Id"
+      required:
+        - documentId
+        - jobId
+    KnowledgeBaseScope:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          const: knowledge_base
+        knowledgeBaseId:
+          $ref: "#/components/schemas/Id"
+      required:
+        - type
+        - knowledgeBaseId
+    FolderScope:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          const: folder
+        folderId:
+          $ref: "#/components/schemas/Id"
+      required:
+        - type
+        - folderId
+    DocumentScope:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          const: document
+        documentId:
+          $ref: "#/components/schemas/Id"
+      required:
+        - type
+        - documentId
+    KnowledgeScope:
+      oneOf:
+        - $ref: "#/components/schemas/KnowledgeBaseScope"
+        - $ref: "#/components/schemas/FolderScope"
+        - $ref: "#/components/schemas/DocumentScope"
+    DocumentCitation:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        sourceType:
+          const: document
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+        excerpt:
+          type: string
+          maxLength: 4000
+        documentId:
+          $ref: "#/components/schemas/Id"
+        documentVersionId:
+          $ref: "#/components/schemas/Id"
+        chunkId:
+          $ref: "#/components/schemas/Id"
+        pageNumber:
+          anyOf:
+            - type: integer
+              minimum: 1
+            - type: "null"
+        headingPath:
+          type: array
+          items:
+            type: string
+      required:
+        - id
+        - sourceType
+        - title
+        - excerpt
+        - documentId
+        - documentVersionId
+        - chunkId
+        - pageNumber
+        - headingPath
+    VideoCitation:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        sourceType:
+          const: video
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+        excerpt:
+          type: string
+          maxLength: 4000
+        documentId:
+          $ref: "#/components/schemas/Id"
+        documentVersionId:
+          $ref: "#/components/schemas/Id"
+        chunkId:
+          $ref: "#/components/schemas/Id"
+        startMs:
+          type: integer
+          minimum: 0
+        endMs:
+          type: integer
+          minimum: 1
+          description: "以原视频为基准，且须大于 startMs。"
+      required:
+        - id
+        - sourceType
+        - title
+        - excerpt
+        - documentId
+        - documentVersionId
+        - chunkId
+        - startMs
+        - endMs
+    WebCitation:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        sourceType:
+          const: web
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+        excerpt:
+          type: string
+          maxLength: 4000
+        url:
+          type: string
+          format: uri
+      required:
+        - id
+        - sourceType
+        - title
+        - excerpt
+        - url
+    Citation:
+      oneOf:
+        - $ref: "#/components/schemas/DocumentCitation"
+        - $ref: "#/components/schemas/VideoCitation"
+        - $ref: "#/components/schemas/WebCitation"
+    ChatSessionCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          $ref: "#/components/schemas/Name"
+    ChatSession:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        title:
+          $ref: "#/components/schemas/Name"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - title
+        - createdAt
+        - updatedAt
+    ChatSessionPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatSession"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    ChatTurnCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        question:
+          type: string
+          maxLength: 12000
+          minLength: 1
+          pattern: "\\S"
+        scope:
+          $ref: "#/components/schemas/KnowledgeScope"
+        allowWeb:
+          type: boolean
+          default: false
+      required:
+        - question
+        - scope
+    ChatAnswer:
+      type: object
+      additionalProperties: false
+      properties:
+        messageId:
+          $ref: "#/components/schemas/Id"
+        content:
+          type: string
+          minLength: 1
+        evidenceStatus:
+          type: string
+          enum:
+            - supported
+            - insufficient
+            - not_needed
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+      required:
+        - messageId
+        - content
+        - evidenceStatus
+        - citations
+    ChatTurn:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        sessionId:
+          $ref: "#/components/schemas/Id"
+        questionMessageId:
+          $ref: "#/components/schemas/Id"
+        question:
+          type: string
+          minLength: 1
+        scope:
+          $ref: "#/components/schemas/KnowledgeScope"
+        allowWeb:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/JobStatus"
+        answer:
+          anyOf:
+            - $ref: "#/components/schemas/ChatAnswer"
+            - type: "null"
+        failure:
+          anyOf:
+            - $ref: "#/components/schemas/JobFailure"
+            - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        finishedAt:
+          anyOf:
+            - $ref: "#/components/schemas/DateTime"
+            - type: "null"
+      required:
+        - id
+        - sessionId
+        - questionMessageId
+        - question
+        - scope
+        - allowWeb
+        - status
+        - answer
+        - failure
+        - createdAt
+        - finishedAt
+    ChatTurnPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatTurn"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    UrlCollection:
+      type: object
+      additionalProperties: false
+      properties:
+        inputType:
+          const: url
+        url:
+          type: string
+          maxLength: 2048
+          format: uri
+          pattern: "^https?://"
+      required:
+        - inputType
+        - url
+    KeywordCollection:
+      type: object
+      additionalProperties: false
+      properties:
+        inputType:
+          const: keywords
+        keywords:
+          type: string
+          maxLength: 500
+          minLength: 1
+      required:
+        - inputType
+        - keywords
+    GoalCollection:
+      type: object
+      additionalProperties: false
+      properties:
+        inputType:
+          const: goal
+        goal:
+          type: string
+          maxLength: 4000
+          minLength: 1
+      required:
+        - inputType
+        - goal
+    CollectionCreate:
+      oneOf:
+        - $ref: "#/components/schemas/UrlCollection"
+        - $ref: "#/components/schemas/KeywordCollection"
+        - $ref: "#/components/schemas/GoalCollection"
+    CollectionTask:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        input:
+          $ref: "#/components/schemas/CollectionCreate"
+        status:
+          $ref: "#/components/schemas/JobStatus"
+        resultStatus:
+          anyOf:
+            - type: string
+              enum:
+                - complete
+                - partial
+                - empty
+            - type: "null"
+          description: "任务成功时有值。partial 表示保留了可用结果且部分来源失败。"
+        materialCount:
+          type: integer
+          minimum: 0
+        failedSourceCount:
+          type: integer
+          minimum: 0
+        failure:
+          anyOf:
+            - $ref: "#/components/schemas/JobFailure"
+            - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - input
+        - status
+        - resultStatus
+        - materialCount
+        - failedSourceCount
+        - failure
+        - createdAt
+        - updatedAt
+    CollectionTaskPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionTask"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    ToolCall:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        sequence:
+          type: integer
+          minimum: 1
+        toolName:
+          type: string
+          maxLength: 120
+          minLength: 1
+        status:
+          type: string
+          enum:
+            - running
+            - succeeded
+            - failed
+        elapsedMs:
+          anyOf:
+            - type: integer
+              minimum: 0
+            - type: "null"
+        sourceUrl:
+          anyOf:
+            - type: string
+              format: uri
+            - type: "null"
+        summary:
+          anyOf:
+            - type: string
+              maxLength: 2000
+            - type: "null"
+        failure:
+          anyOf:
+            - $ref: "#/components/schemas/JobFailure"
+            - type: "null"
+        startedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - sequence
+        - toolName
+        - status
+        - elapsedMs
+        - sourceUrl
+        - summary
+        - failure
+        - startedAt
+    ToolCallPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolCall"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    MaterialSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        sourceUrl:
+          type: string
+          format: uri
+        sourceName:
+          anyOf:
+            - type: string
+              maxLength: 255
+            - type: "null"
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+        summary:
+          type: string
+          maxLength: 4000
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+        publishedAt:
+          anyOf:
+            - $ref: "#/components/schemas/DateTime"
+            - type: "null"
+        collectedAt:
+          $ref: "#/components/schemas/DateTime"
+        favorite:
+          type: boolean
+      required:
+        - id
+        - sourceUrl
+        - sourceName
+        - title
+        - summary
+        - tags
+        - publishedAt
+        - collectedAt
+        - favorite
+    MaterialPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaterialSummary"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    Material:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        sourceUrl:
+          type: string
+          format: uri
+        sourceName:
+          anyOf:
+            - type: string
+              maxLength: 255
+            - type: "null"
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+        summary:
+          type: string
+          maxLength: 4000
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+        publishedAt:
+          anyOf:
+            - $ref: "#/components/schemas/DateTime"
+            - type: "null"
+        collectedAt:
+          $ref: "#/components/schemas/DateTime"
+        favorite:
+          type: boolean
+        bodyText:
+          type: string
+          minLength: 1
+      required:
+        - id
+        - sourceUrl
+        - sourceName
+        - title
+        - summary
+        - tags
+        - publishedAt
+        - collectedAt
+        - favorite
+        - bodyText
+    FavoritePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        favorite:
+          type: boolean
+      required:
+        - favorite
+    OrganizationCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        materialIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+        title:
+          $ref: "#/components/schemas/Name"
+        instructions:
+          type: string
+          maxLength: 4000
+        focus:
+          type: string
+          maxLength: 4000
+        outline:
+          type: array
+          items:
+            type: string
+            maxLength: 500
+            minLength: 1
+          maxItems: 50
+      required:
+        - materialIds
+        - title
+    OrganizationTask:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        status:
+          $ref: "#/components/schemas/JobStatus"
+        articleId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        failure:
+          anyOf:
+            - $ref: "#/components/schemas/JobFailure"
+            - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - status
+        - articleId
+        - failure
+        - createdAt
+        - updatedAt
+    ArticleSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        title:
+          $ref: "#/components/schemas/Name"
+        summary:
+          type: string
+          maxLength: 4000
+        currentVersionId:
+          $ref: "#/components/schemas/Id"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - title
+        - summary
+        - currentVersionId
+        - createdAt
+        - updatedAt
+    ArticlePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArticleSummary"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    ArticleSource:
+      type: object
+      additionalProperties: false
+      properties:
+        materialId:
+          $ref: "#/components/schemas/Id"
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+        url:
+          type: string
+          format: uri
+      required:
+        - materialId
+        - title
+        - url
+    Article:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        title:
+          $ref: "#/components/schemas/Name"
+        summary:
+          type: string
+          maxLength: 4000
+        currentVersionId:
+          $ref: "#/components/schemas/Id"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+        markdown:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArticleSource"
+      required:
+        - id
+        - title
+        - summary
+        - currentVersionId
+        - createdAt
+        - updatedAt
+        - markdown
+        - sources
+    ArticleVersionSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        articleId:
+          $ref: "#/components/schemas/Id"
+        version:
+          type: integer
+          minimum: 1
+        title:
+          $ref: "#/components/schemas/Name"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - articleId
+        - version
+        - title
+        - createdAt
+    ArticleVersionPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArticleVersionSummary"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    ArticleVersion:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        articleId:
+          $ref: "#/components/schemas/Id"
+        version:
+          type: integer
+          minimum: 1
+        title:
+          $ref: "#/components/schemas/Name"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        summary:
+          type: string
+          maxLength: 4000
+        markdown:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArticleSource"
+      required:
+        - id
+        - articleId
+        - version
+        - title
+        - createdAt
+        - summary
+        - markdown
+        - sources
+    ArticlePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          $ref: "#/components/schemas/Name"
+        markdown:
+          type: string
+          maxLength: 500000
+      minProperties: 1
+    ArticleImport:
+      type: object
+      additionalProperties: false
+      properties:
+        articleVersionId:
+          $ref: "#/components/schemas/Id"
+        knowledgeBaseId:
+          $ref: "#/components/schemas/Id"
+        folderId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+      required:
+        - articleVersionId
+        - knowledgeBaseId
+        - folderId
+    SelectedArticleDeletion:
+      type: object
+      additionalProperties: false
+      properties:
+        scope:
+          const: selected
+        articleIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+      required:
+        - scope
+        - articleIds
+    AllArticleDeletion:
+      type: object
+      additionalProperties: false
+      properties:
+        scope:
+          const: all
+      required:
+        - scope
+    ArticleDeletion:
+      oneOf:
+        - $ref: "#/components/schemas/SelectedArticleDeletion"
+        - $ref: "#/components/schemas/AllArticleDeletion"
+    ArticleDeletionResult:
+      type: object
+      additionalProperties: false
+      properties:
+        deletedCount:
+          type: integer
+          minimum: 0
+      required:
+        - deletedCount
+    Difficulty:
+      type: string
+      enum:
+        - easy
+        - medium
+        - hard
+    TopicSource:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          const: topic
+        topic:
+          type: string
+          maxLength: 300
+          minLength: 1
+      required:
+        - type
+        - topic
+    QuestionSource:
+      oneOf:
+        - $ref: "#/components/schemas/TopicSource"
+        - $ref: "#/components/schemas/KnowledgeBaseScope"
+        - $ref: "#/components/schemas/FolderScope"
+        - $ref: "#/components/schemas/DocumentScope"
+    QuestionGenerationCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        source:
+          $ref: "#/components/schemas/QuestionSource"
+        count:
+          type: integer
+          minimum: 1
+          maximum: 30
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+        role:
+          type: string
+          maxLength: 120
+        focus:
+          type: string
+          maxLength: 1000
+        instructions:
+          type: string
+          maxLength: 4000
+      required:
+        - source
+        - count
+        - difficulty
+    QuestionCriteria:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: "#/components/schemas/Name"
+        description:
+          type: string
+          maxLength: 2000
+          minLength: 1
+      required:
+        - name
+        - description
+    Question:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        prompt:
+          type: string
+          maxLength: 6000
+          minLength: 1
+        questionType:
+          type: string
+          maxLength: 80
+          minLength: 1
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+        knowledgePoints:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+        referenceAnswer:
+          type: string
+          maxLength: 12000
+          minLength: 1
+        gradingCriteria:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionCriteria"
+        source:
+          $ref: "#/components/schemas/QuestionSource"
+        citations:
+          type: array
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/DocumentCitation"
+              - $ref: "#/components/schemas/VideoCitation"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - prompt
+        - questionType
+        - difficulty
+        - knowledgePoints
+        - referenceAnswer
+        - gradingCriteria
+        - source
+        - citations
+        - createdAt
+        - updatedAt
+    QuestionPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Question"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    QuestionGeneration:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        status:
+          $ref: "#/components/schemas/JobStatus"
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Question"
+        failure:
+          anyOf:
+            - $ref: "#/components/schemas/JobFailure"
+            - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - status
+        - questions
+        - failure
+        - createdAt
+        - updatedAt
+    SavedQuestionCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        questionId:
+          $ref: "#/components/schemas/Id"
+      required:
+        - questionId
+    SavedQuestionPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        prompt:
+          type: string
+          maxLength: 6000
+          minLength: 1
+        questionType:
+          type: string
+          maxLength: 80
+          minLength: 1
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+        knowledgePoints:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+        referenceAnswer:
+          type: string
+          maxLength: 12000
+          minLength: 1
+        gradingCriteria:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionCriteria"
+      minProperties: 1
+    QuestionSetCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: "#/components/schemas/Name"
+        questionIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+      required:
+        - name
+        - questionIds
+    QuestionSetPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: "#/components/schemas/Name"
+        questionIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+      minProperties: 1
+    QuestionSetSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          $ref: "#/components/schemas/Name"
+        questionCount:
+          type: integer
+          minimum: 1
+        source:
+          anyOf:
+            - $ref: "#/components/schemas/QuestionSource"
+            - type: "null"
+        difficulty:
+          anyOf:
+            - $ref: "#/components/schemas/Difficulty"
+            - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - name
+        - questionCount
+        - source
+        - difficulty
+        - createdAt
+        - updatedAt
+    QuestionSet:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          $ref: "#/components/schemas/Name"
+        questionCount:
+          type: integer
+          minimum: 1
+        source:
+          anyOf:
+            - $ref: "#/components/schemas/QuestionSource"
+            - type: "null"
+        difficulty:
+          anyOf:
+            - $ref: "#/components/schemas/Difficulty"
+            - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Question"
+          minItems: 1
+      required:
+        - id
+        - name
+        - questionCount
+        - source
+        - difficulty
+        - createdAt
+        - updatedAt
+        - questions
+    QuestionSetPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionSetSummary"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    FromSet:
+      type: object
+      additionalProperties: false
+      properties:
+        sourceType:
+          const: question_set
+        questionSetId:
+          $ref: "#/components/schemas/Id"
+      required:
+        - sourceType
+        - questionSetId
+    FromGeneration:
+      type: object
+      additionalProperties: false
+      properties:
+        sourceType:
+          const: generation
+        generationId:
+          $ref: "#/components/schemas/Id"
+        questionIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+          minItems: 1
+          maxItems: 30
+          uniqueItems: true
+      required:
+        - sourceType
+        - generationId
+    FromSavedQuestions:
+      type: object
+      additionalProperties: false
+      properties:
+        sourceType:
+          const: saved_questions
+        questionIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+      required:
+        - sourceType
+        - questionIds
+    InterviewCreate:
+      oneOf:
+        - $ref: "#/components/schemas/FromSet"
+        - $ref: "#/components/schemas/FromGeneration"
+        - $ref: "#/components/schemas/FromSavedQuestions"
+    InterviewStatus:
+      type: string
+      enum:
+        - in_progress
+        - awaiting_transcripts
+        - evaluating
+        - completed
+        - evaluation_failed
+    InterviewSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        title:
+          $ref: "#/components/schemas/Name"
+        questionSetId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        status:
+          $ref: "#/components/schemas/InterviewStatus"
+        questionCount:
+          type: integer
+          minimum: 1
+        answeredCount:
+          type: integer
+          minimum: 0
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - title
+        - questionSetId
+        - status
+        - questionCount
+        - answeredCount
+        - createdAt
+        - updatedAt
+    InterviewPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InterviewSummary"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - items
+        - nextCursor
+    InterviewQuestion:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        sourceQuestionId:
+          $ref: "#/components/schemas/Id"
+        position:
+          type: integer
+          minimum: 1
+        prompt:
+          type: string
+          maxLength: 6000
+          minLength: 1
+        questionType:
+          type: string
+          maxLength: 80
+          minLength: 1
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+      required:
+        - id
+        - sourceQuestionId
+        - position
+        - prompt
+        - questionType
+        - difficulty
+    AnswerStatus:
+      type: string
+      enum:
+        - ready
+        - transcription_pending
+        - transcribing
+        - transcription_failed
+    Answer:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        interviewQuestionId:
+          $ref: "#/components/schemas/Id"
+        mode:
+          type: string
+          enum:
+            - text
+            - audio
+        audioId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        status:
+          $ref: "#/components/schemas/AnswerStatus"
+        text:
+          anyOf:
+            - type: string
+            - type: "null"
+          description: "当前可用文本，优先选择用户修正版本。"
+        textSource:
+          anyOf:
+            - type: string
+              enum:
+                - typed
+                - asr
+                - corrected
+            - type: "null"
+        transcriptionJobId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        failure:
+          anyOf:
+            - $ref: "#/components/schemas/JobFailure"
+            - type: "null"
+        submittedAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - interviewQuestionId
+        - mode
+        - audioId
+        - status
+        - text
+        - textSource
+        - transcriptionJobId
+        - failure
+        - submittedAt
+        - updatedAt
+    Interview:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        title:
+          $ref: "#/components/schemas/Name"
+        questionSetId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        status:
+          $ref: "#/components/schemas/InterviewStatus"
+        questionCount:
+          type: integer
+          minimum: 1
+        answeredCount:
+          type: integer
+          minimum: 0
+        createdAt:
+          $ref: "#/components/schemas/DateTime"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+        currentQuestionId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+          description: "首道尚未提交的题目。全部提交后为 null。"
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/InterviewQuestion"
+          minItems: 1
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Answer"
+        finishRequestedAt:
+          anyOf:
+            - $ref: "#/components/schemas/DateTime"
+            - type: "null"
+        evaluationId:
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+      required:
+        - id
+        - title
+        - questionSetId
+        - status
+        - questionCount
+        - answeredCount
+        - createdAt
+        - updatedAt
+        - currentQuestionId
+        - questions
+        - answers
+        - finishRequestedAt
+        - evaluationId
+    AudioUpload:
+      type: object
+      additionalProperties: false
+      properties:
+        interviewId:
+          $ref: "#/components/schemas/Id"
+        interviewQuestionId:
+          $ref: "#/components/schemas/Id"
+        file:
+          type: string
+          format: binary
+          description: "一个浏览器录音文件。适用编码和体积以服务端可用配置为准。"
+      required:
+        - interviewId
+        - interviewQuestionId
+        - file
+    AudioRecording:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        interviewId:
+          $ref: "#/components/schemas/Id"
+        interviewQuestionId:
+          $ref: "#/components/schemas/Id"
+        mediaType:
+          type: string
+          maxLength: 255
+          minLength: 1
+        sizeBytes:
+          type: integer
+          minimum: 1
+        expiresAt:
+          anyOf:
+            - $ref: "#/components/schemas/DateTime"
+            - type: "null"
+      required:
+        - id
+        - interviewId
+        - interviewQuestionId
+        - mediaType
+        - sizeBytes
+        - expiresAt
+    TextAnswer:
+      type: object
+      additionalProperties: false
+      properties:
+        mode:
+          const: text
+        text:
+          type: string
+          maxLength: 30000
+          minLength: 1
+          pattern: "\\S"
+      required:
+        - mode
+        - text
+    AudioAnswer:
+      type: object
+      additionalProperties: false
+      properties:
+        mode:
+          const: audio
+        audioId:
+          $ref: "#/components/schemas/Id"
+      required:
+        - mode
+        - audioId
+    AnswerCreate:
+      oneOf:
+        - $ref: "#/components/schemas/TextAnswer"
+        - $ref: "#/components/schemas/AudioAnswer"
+    TranscriptCorrection:
+      type: object
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+          maxLength: 30000
+          minLength: 1
+          pattern: "\\S"
+      required:
+        - text
+    TranscriptionJob:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        answerId:
+          $ref: "#/components/schemas/Id"
+        status:
+          $ref: "#/components/schemas/JobStatus"
+        attempt:
+          type: integer
+          minimum: 1
+        failure:
+          anyOf:
+            - $ref: "#/components/schemas/JobFailure"
+            - type: "null"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - answerId
+        - status
+        - attempt
+        - failure
+        - updatedAt
+    Score:
+      type: number
+      minimum: 0
+      maximum: 100
+    ScoreDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        accuracy:
+          $ref: "#/components/schemas/Score"
+        completeness:
+          $ref: "#/components/schemas/Score"
+        clarity:
+          $ref: "#/components/schemas/Score"
+      required:
+        - accuracy
+        - completeness
+        - clarity
+    AnswerEvaluation:
+      type: object
+      additionalProperties: false
+      properties:
+        interviewQuestionId:
+          $ref: "#/components/schemas/Id"
+        answerId:
+          $ref: "#/components/schemas/Id"
+        score:
+          $ref: "#/components/schemas/Score"
+        scoreDetail:
+          $ref: "#/components/schemas/ScoreDetail"
+        rationale:
+          type: string
+          maxLength: 12000
+          minLength: 1
+        masteredPoints:
+          type: array
+          items:
+            type: string
+        missingPoints:
+          type: array
+          items:
+            type: string
+        suggestions:
+          type: array
+          items:
+            type: string
+        citations:
+          type: array
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/DocumentCitation"
+              - $ref: "#/components/schemas/VideoCitation"
+      required:
+        - interviewQuestionId
+        - answerId
+        - score
+        - scoreDetail
+        - rationale
+        - masteredPoints
+        - missingPoints
+        - suggestions
+        - citations
+    InterviewReport:
+      type: object
+      additionalProperties: false
+      properties:
+        overallScore:
+          $ref: "#/components/schemas/Score"
+        summary:
+          type: string
+          maxLength: 12000
+          minLength: 1
+        scoreDetail:
+          $ref: "#/components/schemas/ScoreDetail"
+        suggestions:
+          type: array
+          items:
+            type: string
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnswerEvaluation"
+          minItems: 1
+      required:
+        - overallScore
+        - summary
+        - scoreDetail
+        - suggestions
+        - answers
+    Evaluation:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        interviewId:
+          $ref: "#/components/schemas/Id"
+        status:
+          $ref: "#/components/schemas/JobStatus"
+        report:
+          anyOf:
+            - $ref: "#/components/schemas/InterviewReport"
+            - type: "null"
+          description: "评审成功后返回结构化报告。"
+        failure:
+          anyOf:
+            - $ref: "#/components/schemas/JobFailure"
+            - type: "null"
+        updatedAt:
+          $ref: "#/components/schemas/DateTime"
+      required:
+        - id
+        - interviewId
+        - status
+        - report
+        - failure
+        - updatedAt
+  responses:
+    "401_AUTH_REQUIRED":
+      description: "会话无效或缺失"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:auth-required"
+            title: "会话无效或缺失"
+            status: 401
+            code: AUTH_REQUIRED
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/CacheControl"
+        WWW-Authenticate:
+          $ref: "#/components/headers/WwwAuthenticate"
+    "403_UNTRUSTED_ORIGIN":
+      description: "请求来源未获授权"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:untrusted-origin"
+            title: "请求来源未获授权"
+            status: 403
+            code: UNTRUSTED_ORIGIN
+    "404_RESOURCE_NOT_FOUND":
+      description: "资源不存在或当前账号不可见"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:resource-not-found"
+            title: "资源不存在或当前账号不可见"
+            status: 404
+            code: RESOURCE_NOT_FOUND
+    "422_VALIDATION_FAILED":
+      description: "请求参数不合法"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:validation-failed"
+            title: "请求参数不合法"
+            status: 422
+            code: VALIDATION_FAILED
+    "429_RATE_LIMITED":
+      description: "请求频率超过限制"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:rate-limited"
+            title: "请求频率超过限制"
+            status: 429
+            code: RATE_LIMITED
+    "500_INTERNAL_ERROR":
+      description: "服务处理失败"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:internal-error"
+            title: "服务处理失败"
+            status: 500
+            code: INTERNAL_ERROR
+    "503_SERVICE_UNAVAILABLE":
+      description: "服务暂时不可用"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:service-unavailable"
+            title: "服务暂时不可用"
+            status: 503
+            code: SERVICE_UNAVAILABLE
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+    "409_USERNAME_TAKEN":
+      description: "用户名已被使用"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:username-taken"
+            title: "用户名已被使用"
+            status: 409
+            code: USERNAME_TAKEN
+    "401_INVALID_CREDENTIALS":
+      description: "用户名或密码错误"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:invalid-credentials"
+            title: "用户名或密码错误"
+            status: 401
+            code: INVALID_CREDENTIALS
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/CacheControl"
+    "409_NAME_CONFLICT":
+      description: "同一命名范围内已存在该名称"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:name-conflict"
+            title: "同一命名范围内已存在该名称"
+            status: 409
+            code: NAME_CONFLICT
+    "409_CONTAINER_NOT_EMPTY":
+      description: "容器内仍有可见资源"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:container-not-empty"
+            title: "容器内仍有可见资源"
+            status: 409
+            code: CONTAINER_NOT_EMPTY
+    "404_RELATED_RESOURCE_NOT_FOUND":
+      description: "关联资源不存在或当前账号不可见"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:related-resource-not-found"
+            title: "关联资源不存在或当前账号不可见"
+            status: 404
+            code: RELATED_RESOURCE_NOT_FOUND
+    "404_RELATED_RESOURCE_NOT_FOUND_COMBINED_listFolders":
+      description: "资源不存在或当前账号不可见。关联资源不存在或当前账号不可见"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:resource-not-found"
+                title: "资源不存在或当前账号不可见"
+                status: 404
+                code: RESOURCE_NOT_FOUND
+            RELATED_RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:related-resource-not-found"
+                title: "关联资源不存在或当前账号不可见"
+                status: 404
+                code: RELATED_RESOURCE_NOT_FOUND
+    "404_RELATED_RESOURCE_NOT_FOUND_COMBINED_createFolder":
+      description: "资源不存在或当前账号不可见。关联资源不存在或当前账号不可见"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:resource-not-found"
+                title: "资源不存在或当前账号不可见"
+                status: 404
+                code: RESOURCE_NOT_FOUND
+            RELATED_RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:related-resource-not-found"
+                title: "关联资源不存在或当前账号不可见"
+                status: 404
+                code: RELATED_RESOURCE_NOT_FOUND
+    "404_RELATED_RESOURCE_NOT_FOUND_COMBINED_listDocuments":
+      description: "资源不存在或当前账号不可见。关联资源不存在或当前账号不可见"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:resource-not-found"
+                title: "资源不存在或当前账号不可见"
+                status: 404
+                code: RESOURCE_NOT_FOUND
+            RELATED_RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:related-resource-not-found"
+                title: "关联资源不存在或当前账号不可见"
+                status: 404
+                code: RELATED_RESOURCE_NOT_FOUND
+    "409_IDEMPOTENCY_CONFLICT":
+      description: "相同幂等键对应不同请求"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:idempotency-conflict"
+            title: "相同幂等键对应不同请求"
+            status: 409
+            code: IDEMPOTENCY_CONFLICT
+    "413_FILE_TOO_LARGE":
+      description: "文件超过当前环境上传限制"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:file-too-large"
+            title: "文件超过当前环境上传限制"
+            status: 413
+            code: FILE_TOO_LARGE
+    "415_UNSUPPORTED_FILE_TYPE":
+      description: "当前环境无法接收该文件类型"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:unsupported-file-type"
+            title: "当前环境无法接收该文件类型"
+            status: 415
+            code: UNSUPPORTED_FILE_TYPE
+    "409_INVALID_STATE_COMBINED_reindexDocument":
+      description: "相同幂等键对应不同请求。资源当前状态不支持此操作"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            IDEMPOTENCY_CONFLICT:
+              value:
+                type: "urn:zhiyu:problem:idempotency-conflict"
+                title: "相同幂等键对应不同请求"
+                status: 409
+                code: IDEMPOTENCY_CONFLICT
+            INVALID_STATE:
+              value:
+                type: "urn:zhiyu:problem:invalid-state"
+                title: "资源当前状态不支持此操作"
+                status: 409
+                code: INVALID_STATE
+    "409_INVALID_STATE_COMBINED_retryDocumentJob":
+      description: "相同幂等键对应不同请求。资源当前状态不支持此操作"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            IDEMPOTENCY_CONFLICT:
+              value:
+                type: "urn:zhiyu:problem:idempotency-conflict"
+                title: "相同幂等键对应不同请求"
+                status: 409
+                code: IDEMPOTENCY_CONFLICT
+            INVALID_STATE:
+              value:
+                type: "urn:zhiyu:problem:invalid-state"
+                title: "资源当前状态不支持此操作"
+                status: 409
+                code: INVALID_STATE
+    "404_RELATED_RESOURCE_NOT_FOUND_COMBINED_submitChatTurn":
+      description: "资源不存在或当前账号不可见。关联资源不存在或当前账号不可见"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:resource-not-found"
+                title: "资源不存在或当前账号不可见"
+                status: 404
+                code: RESOURCE_NOT_FOUND
+            RELATED_RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:related-resource-not-found"
+                title: "关联资源不存在或当前账号不可见"
+                status: 404
+                code: RELATED_RESOURCE_NOT_FOUND
+    "409_CHAT_TURN_RUNNING_COMBINED_submitChatTurn":
+      description: "相同幂等键对应不同请求。此会话已有正在处理的问题"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            IDEMPOTENCY_CONFLICT:
+              value:
+                type: "urn:zhiyu:problem:idempotency-conflict"
+                title: "相同幂等键对应不同请求"
+                status: 409
+                code: IDEMPOTENCY_CONFLICT
+            CHAT_TURN_RUNNING:
+              value:
+                type: "urn:zhiyu:problem:chat-turn-running"
+                title: "此会话已有正在处理的问题"
+                status: 409
+                code: CHAT_TURN_RUNNING
+    "404_RELATED_RESOURCE_NOT_FOUND_COMBINED_retryChatTurn":
+      description: "资源不存在或当前账号不可见。关联资源不存在或当前账号不可见"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:resource-not-found"
+                title: "资源不存在或当前账号不可见"
+                status: 404
+                code: RESOURCE_NOT_FOUND
+            RELATED_RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:related-resource-not-found"
+                title: "关联资源不存在或当前账号不可见"
+                status: 404
+                code: RELATED_RESOURCE_NOT_FOUND
+    "409_CHAT_TURN_RUNNING_COMBINED_retryChatTurn":
+      description: "相同幂等键对应不同请求。资源当前状态不支持此操作。此会话已有正在处理的问题"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            IDEMPOTENCY_CONFLICT:
+              value:
+                type: "urn:zhiyu:problem:idempotency-conflict"
+                title: "相同幂等键对应不同请求"
+                status: 409
+                code: IDEMPOTENCY_CONFLICT
+            INVALID_STATE:
+              value:
+                type: "urn:zhiyu:problem:invalid-state"
+                title: "资源当前状态不支持此操作"
+                status: 409
+                code: INVALID_STATE
+            CHAT_TURN_RUNNING:
+              value:
+                type: "urn:zhiyu:problem:chat-turn-running"
+                title: "此会话已有正在处理的问题"
+                status: 409
+                code: CHAT_TURN_RUNNING
+    "409_INVALID_STATE_COMBINED_retryCollectionTask":
+      description: "相同幂等键对应不同请求。资源当前状态不支持此操作"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            IDEMPOTENCY_CONFLICT:
+              value:
+                type: "urn:zhiyu:problem:idempotency-conflict"
+                title: "相同幂等键对应不同请求"
+                status: 409
+                code: IDEMPOTENCY_CONFLICT
+            INVALID_STATE:
+              value:
+                type: "urn:zhiyu:problem:invalid-state"
+                title: "资源当前状态不支持此操作"
+                status: 409
+                code: INVALID_STATE
+    "409_INVALID_STATE_COMBINED_retryOrganization":
+      description: "相同幂等键对应不同请求。资源当前状态不支持此操作"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            IDEMPOTENCY_CONFLICT:
+              value:
+                type: "urn:zhiyu:problem:idempotency-conflict"
+                title: "相同幂等键对应不同请求"
+                status: 409
+                code: IDEMPOTENCY_CONFLICT
+            INVALID_STATE:
+              value:
+                type: "urn:zhiyu:problem:invalid-state"
+                title: "资源当前状态不支持此操作"
+                status: 409
+                code: INVALID_STATE
+    "404_RELATED_RESOURCE_NOT_FOUND_COMBINED_retryOrganization":
+      description: "资源不存在或当前账号不可见。关联资源不存在或当前账号不可见"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:resource-not-found"
+                title: "资源不存在或当前账号不可见"
+                status: 404
+                code: RESOURCE_NOT_FOUND
+            RELATED_RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:related-resource-not-found"
+                title: "关联资源不存在或当前账号不可见"
+                status: 404
+                code: RELATED_RESOURCE_NOT_FOUND
+    "412_ARTICLE_VERSION_CONFLICT":
+      description: "文章已有更新版本"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:article-version-conflict"
+            title: "文章已有更新版本"
+            status: 412
+            code: ARTICLE_VERSION_CONFLICT
+    "428_ARTICLE_VERSION_REQUIRED":
+      description: "保存文章前须提供最近读取的 ETag"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:article-version-required"
+            title: "保存文章前须提供最近读取的 ETag"
+            status: 428
+            code: ARTICLE_VERSION_REQUIRED
+    "404_RELATED_RESOURCE_NOT_FOUND_COMBINED_importArticleVersion":
+      description: "资源不存在或当前账号不可见。关联资源不存在或当前账号不可见"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:resource-not-found"
+                title: "资源不存在或当前账号不可见"
+                status: 404
+                code: RESOURCE_NOT_FOUND
+            RELATED_RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:related-resource-not-found"
+                title: "关联资源不存在或当前账号不可见"
+                status: 404
+                code: RELATED_RESOURCE_NOT_FOUND
+    "409_INVALID_STATE_COMBINED_retryQuestionGeneration":
+      description: "相同幂等键对应不同请求。资源当前状态不支持此操作"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            IDEMPOTENCY_CONFLICT:
+              value:
+                type: "urn:zhiyu:problem:idempotency-conflict"
+                title: "相同幂等键对应不同请求"
+                status: 409
+                code: IDEMPOTENCY_CONFLICT
+            INVALID_STATE:
+              value:
+                type: "urn:zhiyu:problem:invalid-state"
+                title: "资源当前状态不支持此操作"
+                status: 409
+                code: INVALID_STATE
+    "404_RELATED_RESOURCE_NOT_FOUND_COMBINED_retryQuestionGeneration":
+      description: "资源不存在或当前账号不可见。关联资源不存在或当前账号不可见"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:resource-not-found"
+                title: "资源不存在或当前账号不可见"
+                status: 404
+                code: RESOURCE_NOT_FOUND
+            RELATED_RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:related-resource-not-found"
+                title: "关联资源不存在或当前账号不可见"
+                status: 404
+                code: RELATED_RESOURCE_NOT_FOUND
+    "409_QUESTION_IN_USE":
+      description: "题目仍被已有题目集引用"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:question-in-use"
+            title: "题目仍被已有题目集引用"
+            status: 409
+            code: QUESTION_IN_USE
+    "404_RELATED_RESOURCE_NOT_FOUND_COMBINED_updateQuestionSet":
+      description: "资源不存在或当前账号不可见。关联资源不存在或当前账号不可见"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:resource-not-found"
+                title: "资源不存在或当前账号不可见"
+                status: 404
+                code: RESOURCE_NOT_FOUND
+            RELATED_RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:related-resource-not-found"
+                title: "关联资源不存在或当前账号不可见"
+                status: 404
+                code: RELATED_RESOURCE_NOT_FOUND
+    "409_INVALID_STATE_COMBINED_createInterview":
+      description: "相同幂等键对应不同请求。资源当前状态不支持此操作"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            IDEMPOTENCY_CONFLICT:
+              value:
+                type: "urn:zhiyu:problem:idempotency-conflict"
+                title: "相同幂等键对应不同请求"
+                status: 409
+                code: IDEMPOTENCY_CONFLICT
+            INVALID_STATE:
+              value:
+                type: "urn:zhiyu:problem:invalid-state"
+                title: "资源当前状态不支持此操作"
+                status: 409
+                code: INVALID_STATE
+    "409_INVALID_STATE_COMBINED_uploadAnswerAudio":
+      description: "相同幂等键对应不同请求。资源当前状态不支持此操作"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            IDEMPOTENCY_CONFLICT:
+              value:
+                type: "urn:zhiyu:problem:idempotency-conflict"
+                title: "相同幂等键对应不同请求"
+                status: 409
+                code: IDEMPOTENCY_CONFLICT
+            INVALID_STATE:
+              value:
+                type: "urn:zhiyu:problem:invalid-state"
+                title: "资源当前状态不支持此操作"
+                status: 409
+                code: INVALID_STATE
+    "404_RELATED_RESOURCE_NOT_FOUND_COMBINED_submitInterviewAnswer":
+      description: "资源不存在或当前账号不可见。关联资源不存在或当前账号不可见"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:resource-not-found"
+                title: "资源不存在或当前账号不可见"
+                status: 404
+                code: RESOURCE_NOT_FOUND
+            RELATED_RESOURCE_NOT_FOUND:
+              value:
+                type: "urn:zhiyu:problem:related-resource-not-found"
+                title: "关联资源不存在或当前账号不可见"
+                status: 404
+                code: RELATED_RESOURCE_NOT_FOUND
+    "409_AUDIO_BINDING_CONFLICT_COMBINED_submitInterviewAnswer":
+      description: "该题已存在不同的已提交回答。资源当前状态不支持此操作。录音已被使用或已过期"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            ANSWER_ALREADY_SUBMITTED:
+              value:
+                type: "urn:zhiyu:problem:answer-already-submitted"
+                title: "该题已存在不同的已提交回答"
+                status: 409
+                code: ANSWER_ALREADY_SUBMITTED
+            INVALID_STATE:
+              value:
+                type: "urn:zhiyu:problem:invalid-state"
+                title: "资源当前状态不支持此操作"
+                status: 409
+                code: INVALID_STATE
+            AUDIO_BINDING_CONFLICT:
+              value:
+                type: "urn:zhiyu:problem:audio-binding-conflict"
+                title: "录音已被使用或已过期"
+                status: 409
+                code: AUDIO_BINDING_CONFLICT
+    "409_EVALUATION_INPUT_LOCKED_COMBINED_retryAnswerTranscription":
+      description: "相同幂等键对应不同请求。资源当前状态不支持此操作。评审输入已冻结"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            IDEMPOTENCY_CONFLICT:
+              value:
+                type: "urn:zhiyu:problem:idempotency-conflict"
+                title: "相同幂等键对应不同请求"
+                status: 409
+                code: IDEMPOTENCY_CONFLICT
+            INVALID_STATE:
+              value:
+                type: "urn:zhiyu:problem:invalid-state"
+                title: "资源当前状态不支持此操作"
+                status: 409
+                code: INVALID_STATE
+            EVALUATION_INPUT_LOCKED:
+              value:
+                type: "urn:zhiyu:problem:evaluation-input-locked"
+                title: "评审输入已冻结"
+                status: 409
+                code: EVALUATION_INPUT_LOCKED
+    "409_EVALUATION_INPUT_LOCKED_COMBINED_correctAnswerTranscript":
+      description: "资源当前状态不支持此操作。评审输入已冻结"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            INVALID_STATE:
+              value:
+                type: "urn:zhiyu:problem:invalid-state"
+                title: "资源当前状态不支持此操作"
+                status: 409
+                code: INVALID_STATE
+            EVALUATION_INPUT_LOCKED:
+              value:
+                type: "urn:zhiyu:problem:evaluation-input-locked"
+                title: "评审输入已冻结"
+                status: 409
+                code: EVALUATION_INPUT_LOCKED
+    "409_ANSWERS_MISSING":
+      description: "还有题目尚未提交回答"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:zhiyu:problem:answers-missing"
+            title: "还有题目尚未提交回答"
+            status: 409
+            code: ANSWERS_MISSING
+    "409_INVALID_STATE_COMBINED_retryEvaluation":
+      description: "相同幂等键对应不同请求。资源当前状态不支持此操作"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            IDEMPOTENCY_CONFLICT:
+              value:
+                type: "urn:zhiyu:problem:idempotency-conflict"
+                title: "相同幂等键对应不同请求"
+                status: 409
+                code: IDEMPOTENCY_CONFLICT
+            INVALID_STATE:
+              value:
+                type: "urn:zhiyu:problem:invalid-state"
+                title: "资源当前状态不支持此操作"
+                status: 409
+                code: INVALID_STATE

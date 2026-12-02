@@ -1,0 +1,192 @@
+.app-shell {
+  min-height: 100vh;
+}
+.topbar {
+  height: 68px;
+  background: #fff;
+  border-bottom: 1px solid #e2e9eb;
+  display: flex;
+  align-items: center;
+  padding: 0 28px;
+  position: relative;
+  z-index: 20;
+}
+.brand {
+  width: 196px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'DM Sans', 'Noto Sans SC';
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #15333a;
+}
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--teal);
+  color: white;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 5px 14px #087f7830;
+}
+.topbar .topnav {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  line-height: 67px;
+  border-bottom: 0;
+}
+.top-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.task-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.account-chip .avatar {
+  background: #dceeea;
+  color: #17716b;
+  font-weight: 700;
+  margin-left: 3px;
+}
+.account-chip {
+  height: 43px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 7px 4px 3px;
+  border: 1px solid #dfe7e9;
+  background: #fff;
+  border-radius: 11px;
+}
+.account-chip > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 62px;
+}
+.account-chip strong {
+  font-size: 10px;
+  color: #344b55;
+}
+.account-chip > div > span {
+  font-size: 8px;
+  color: #8a999e;
+}
+.task-popover {
+  width: 320px;
+}
+.popover-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 11px 12px 9px;
+}
+.task-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px;
+  border-top: 1px solid #edf1f2;
+}
+.task-entry > div:nth-child(2) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.task-entry strong {
+  font-size: 13px;
+}
+.task-entry > div:nth-child(2) > span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.task-entry.done > svg {
+  color: #2c9a71;
+}
+
+.live-task-popover { width: 340px; }
+.live-task-list { max-height: min(58vh, 480px); overflow: auto; }
+.live-task-list .task-entry > div:nth-child(2) { min-width: 0; }
+.live-task-list .task-entry strong { overflow-wrap: anywhere; }
+.live-task-list .task-entry .status { margin-top: 3px; }
+.live-task-actions { display: flex; flex-direction: column; align-self: center; }
+.body-shell {
+  display: flex;
+  height: calc(100vh - 68px);
+}
+.module-sidebar {
+  width: 188px;
+  background: #17303b;
+  color: #cbd7da;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 13px 16px;
+}
+.module-title {
+  font-size: 11px;
+  color: #78909a;
+  letter-spacing: 0.12em;
+  padding: 2px 12px 12px;
+}
+.module-sidebar .module-menu {
+  border: 0;
+}
+.side-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+}
+.side-bottom .ant-btn {
+  justify-content: flex-start;
+  color: #80979f;
+}
+.workspace {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+.brand {
+  flex-shrink: 0;
+  text-decoration: none;
+}
+.module-sidebar {
+  flex-shrink: 0;
+}
+.account-chip {
+  padding-right: 11px;
+}
+
+.account-identity {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.account-identity > span {
+  color: #657781;
+  font-size: 11px;
+}
+
+.account-identity > span,
+.account-identity strong {
+  max-width: 175px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-identity strong {
+  font-size: 12px;
+}
+
+.page-loading {
+  display: block;
+  margin: 40px auto;
+}

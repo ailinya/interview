@@ -1,0 +1,167 @@
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - link "知屿工作空间" [ref=e6] [cursor=pointer]:
+      - /url: /workspace
+      - img [ref=e8]
+      - generic [ref=e12]: 知屿
+    - menu "业务模块" [ref=e13]:
+      - menuitem "资料库" [ref=e14] [cursor=pointer]
+      - menuitem "资料采集" [disabled] [ref=e15]
+      - menuitem "模拟面试" [disabled] [ref=e16]
+      - menuitem [disabled]:
+        - img:
+          - img
+    - generic [ref=e17]:
+      - button "上传任务" [ref=e240] [cursor=pointer]:
+        - img [ref=e20]
+        - generic [ref=e23]: 上传任务
+      - button "账号菜单" [ref=e24] [cursor=pointer]:
+        - generic [ref=e26]: p
+        - generic [ref=e27]:
+          - strong [ref=e28]: p1formats_9fe98419
+          - generic "p1formats_9fe98419" [ref=e29]: "@p1formats_9fe98419"
+        - img [ref=e30]
+  - generic [ref=e32]:
+    - complementary [ref=e33]:
+      - generic [ref=e34]: 资料库
+      - menu "资料库" [ref=e35]:
+        - menuitem "知识库" [ref=e36] [cursor=pointer]:
+          - img [ref=e37]
+          - generic [ref=e42]: 知识库
+        - menuitem "智能问答" [ref=e43] [cursor=pointer]:
+          - img [ref=e44]
+          - generic [ref=e46]: 智能问答
+      - generic [ref=e47]:
+        - button "设置" [disabled] [ref=e48]:
+          - img
+          - generic: 设置
+        - button "个人空间" [disabled] [ref=e49]:
+          - img
+          - generic: 个人空间
+    - generic [ref=e371]:
+      - complementary "知识库侧栏" [ref=e372]:
+        - generic [ref=e373]:
+          - heading "知识库" [level=2] [ref=e374]
+          - button "新建知识库" [ref=e375] [cursor=pointer]:
+            - img [ref=e377]
+        - tree "知识库目录" [ref=e381]:
+          - treeitem "caret-down P1 synthetic PDF Office fixtures" [selected] [ref=e385]:
+            - img "caret-down" [ref=e387] [cursor=pointer]:
+              - img [ref=e388]
+            - generic "P1 synthetic PDF Office fixtures" [ref=e390] [cursor=pointer]:
+              - img [ref=e393]
+              - text: P1 synthetic PDF Office fixtures
+      - main [ref=e397]:
+        - generic [ref=e398]:
+          - generic [ref=e399]:
+            - navigation [ref=e400]:
+              - list [ref=e401]:
+                - listitem [ref=e402]: 知识库
+                - listitem [ref=e403]: /
+                - listitem [ref=e404]: P1 synthetic PDF Office fixtures
+            - heading "P1 synthetic PDF Office fixtures" [level=1] [ref=e406]
+          - generic [ref=e407]:
+            - button "在此范围提问" [ref=e408] [cursor=pointer]:
+              - generic [ref=e409]: 在此范围提问
+            - button "编辑知识库" [ref=e410] [cursor=pointer]:
+              - generic [ref=e411]: 编辑知识库
+            - button "删除知识库" [ref=e412] [cursor=pointer]:
+              - generic [ref=e413]: 删除知识库
+            - button "新建文件夹" [ref=e414] [cursor=pointer]:
+              - img [ref=e416]
+              - generic [ref=e418]: 新建文件夹
+            - button "上传文件" [ref=e419] [cursor=pointer]:
+              - img [ref=e421]
+              - generic [ref=e424]: 上传文件
+        - generic [ref=e425]:
+          - img [ref=e426]
+          - text: 将文件拖到这里上传
+        - generic [ref=e429]:
+          - generic [ref=e431]:
+            - img [ref=e433]
+            - textbox "搜索当前目录" [ref=e436]
+          - table [ref=e444]:
+            - rowgroup [ref=e452]:
+              - row "名称 类型 来源 上传时间 处理状态 操作" [ref=e453]:
+                - columnheader "名称" [ref=e454]
+                - columnheader "类型" [ref=e455]
+                - columnheader "来源" [ref=e456]
+                - columnheader "上传时间" [ref=e457]
+                - columnheader "处理状态" [ref=e458]
+                - columnheader "操作" [ref=e459]
+            - rowgroup [ref=e460]:
+              - row "上传按钮复验 文件夹 — — — 重命名 上传按钮复验 删除 上传按钮复验" [ref=e461]:
+                - cell "上传按钮复验" [ref=e462]:
+                  - button "上传按钮复验" [ref=e463] [cursor=pointer]:
+                    - img [ref=e466]
+                    - strong [ref=e469]: 上传按钮复验
+                - cell "文件夹" [ref=e470]
+                - cell "—" [ref=e471]
+                - cell "—" [ref=e472]
+                - cell "—" [ref=e473]
+                - cell "重命名 上传按钮复验 删除 上传按钮复验" [ref=e474]:
+                  - generic [ref=e475]:
+                    - button "重命名 上传按钮复验" [ref=e476] [cursor=pointer]:
+                      - generic [ref=e477]: 重命名
+                    - button "删除 上传按钮复验" [ref=e478] [cursor=pointer]:
+                      - generic [ref=e479]: 删除
+              - row "field-notes.docx 36.0 KB Word 上传 2026/12/2 11:42 可用 文档详情 field-notes.docx" [ref=e480]:
+                - cell "field-notes.docx 36.0 KB" [ref=e481]:
+                  - button "field-notes.docx 36.0 KB" [ref=e482] [cursor=pointer]:
+                    - img [ref=e485]
+                    - generic [ref=e488]:
+                      - strong [ref=e489]: field-notes.docx
+                      - generic [ref=e490]: 36.0 KB
+                - cell "Word" [ref=e491]
+                - cell "上传" [ref=e492]
+                - cell "2026/12/2 11:42" [ref=e493]
+                - cell "可用" [ref=e494]:
+                  - generic [ref=e495]: 可用
+                - cell "文档详情 field-notes.docx" [ref=e497]:
+                  - button "文档详情 field-notes.docx" [ref=e498] [cursor=pointer]:
+                    - generic [ref=e499]: 详情
+              - row "water-sensor.pdf 1.5 KB PDF 上传 2026/12/2 11:41 可用 文档详情 water-sensor.pdf" [ref=e500]:
+                - cell "water-sensor.pdf 1.5 KB" [ref=e501]:
+                  - button "water-sensor.pdf 1.5 KB" [ref=e502] [cursor=pointer]:
+                    - img [ref=e505]
+                    - generic [ref=e508]:
+                      - strong [ref=e509]: water-sensor.pdf
+                      - generic [ref=e510]: 1.5 KB
+                - cell "PDF" [ref=e511]
+                - cell "上传" [ref=e512]
+                - cell "2026/12/2 11:41" [ref=e513]
+                - cell "可用" [ref=e514]:
+                  - generic [ref=e515]: 可用
+                - cell "文档详情 water-sensor.pdf" [ref=e517]:
+                  - button "文档详情 water-sensor.pdf" [ref=e518] [cursor=pointer]:
+                    - generic [ref=e519]: 详情
+              - row "workshop.pptx 27.6 KB PPT 上传 2026/12/2 11:42 可用 文档详情 workshop.pptx" [ref=e520]:
+                - cell "workshop.pptx 27.6 KB" [ref=e521]:
+                  - button "workshop.pptx 27.6 KB" [ref=e522] [cursor=pointer]:
+                    - img [ref=e525]
+                    - generic [ref=e528]:
+                      - strong [ref=e529]: workshop.pptx
+                      - generic [ref=e530]: 27.6 KB
+                - cell "PPT" [ref=e531]
+                - cell "上传" [ref=e532]
+                - cell "2026/12/2 11:42" [ref=e533]
+                - cell "可用" [ref=e534]:
+                  - generic [ref=e535]: 可用
+                - cell "文档详情 workshop.pptx" [ref=e537]:
+                  - button "文档详情 workshop.pptx" [ref=e538] [cursor=pointer]:
+                    - generic [ref=e539]: 详情
+              - row "zhiyu-p1-button-upload-check.md 54 B Markdown 上传 2026/12/2 14:19 可用 文档详情 zhiyu-p1-button-upload-check.md" [ref=e540]:
+                - cell "zhiyu-p1-button-upload-check.md 54 B" [ref=e541]:
+                  - button "zhiyu-p1-button-upload-check.md 54 B" [ref=e542] [cursor=pointer]:
+                    - img [ref=e545]
+                    - generic [ref=e548]:
+                      - strong [ref=e549]: zhiyu-p1-button-upload-check.md
+                      - generic [ref=e550]: 54 B
+                - cell "Markdown" [ref=e551]
+                - cell "上传" [ref=e552]
+                - cell "2026/12/2 14:19" [ref=e553]
+                - cell "可用" [ref=e554]:
+                  - generic [ref=e555]: 可用
+                - cell "文档详情 zhiyu-p1-button-upload-check.md" [ref=e557]:
+                  - button "文档详情 zhiyu-p1-button-upload-check.md" [ref=e558] [cursor=pointer]:
+                    - generic [ref=e559]: 详情

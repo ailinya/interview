@@ -764,6 +764,94 @@ paths:
           $ref: "#/components/responses/500_INTERNAL_ERROR"
         "503":
           $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/documents/{documentId}/preview":
+    get:
+      tags:
+        - "文档与上传任务"
+      summary: "获取文档预览"
+      operationId: previewDocument
+      x-phase: P1
+      description: "校验文档所有权。普通预览为 PDF、TXT、Markdown 和视频返回短期内联地址，为 Word 和 PowerPoint 返回已发布版本的前 100 个正文分块。提供引用参数时，按已发布版本核对命中分块并返回定位信息。"
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: documentVersionId
+          in: query
+          description: "引用文档版本 ID，与 chunkId 同时传入。"
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: chunkId
+          in: query
+          description: "引用分块 ID，与 documentVersionId 同时传入。"
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "短期预览地址或提取的正文"
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/DocumentUrl"
+                  - $ref: "#/components/schemas/DocumentTextPreview"
+                  - $ref: "#/components/schemas/CitationUrlPreview"
+                  - $ref: "#/components/schemas/CitationTextPreview"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "409":
+          description: "Word 或 PowerPoint 暂无可预览正文，错误码 INVALID_STATE"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
+  "/documents/{documentId}/download":
+    get:
+      tags:
+        - "文档与上传任务"
+      summary: "获取原文件下载地址"
+      operationId: downloadDocument
+      x-phase: P1
+      description: "校验文档所有权，返回短期附件下载地址。对象响应按原文件名提供下载。"
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: "短期附件下载地址"
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentUrl"
+        "401":
+          $ref: "#/components/responses/401_AUTH_REQUIRED"
+        "404":
+          $ref: "#/components/responses/404_RESOURCE_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/422_VALIDATION_FAILED"
+        "500":
+          $ref: "#/components/responses/500_INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/503_SERVICE_UNAVAILABLE"
   "/documents/{documentId}/reindex":
     post:
       tags:
@@ -3077,6 +3165,84 @@ components:
         minLength: 1
       example: "\"v3\""
   schemas:
+    DocumentUrl:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+    DocumentTextPreview:
+      type: object
+      additionalProperties: false
+      required: [text, truncated]
+      properties:
+        text:
+          type: string
+        truncated:
+          type: boolean
+    CitationLocation:
+      type: object
+      additionalProperties: false
+      required: [excerpt]
+      properties:
+        excerpt:
+          type: string
+        pageNumber:
+          type: integer
+          minimum: 1
+        headingPath:
+          type: array
+          items:
+            type: string
+        startOffset:
+          type: integer
+          minimum: 0
+          description: "从 0 起算的 UTF-16 偏移，包含起点。"
+        endOffset:
+          type: integer
+          minimum: 0
+          description: "从 0 起算的 UTF-16 偏移，排除终点。"
+        startLine:
+          type: integer
+          minimum: 1
+        endLine:
+          type: integer
+          minimum: 1
+        boxes:
+          type: array
+          description: "PDF 页面左上角为原点的归一化矩形。"
+          items:
+            type: object
+            additionalProperties: false
+            required: [x, y, width, height]
+            properties:
+              x: {type: number, minimum: 0, maximum: 1}
+              y: {type: number, minimum: 0, maximum: 1}
+              width: {type: number, exclusiveMinimum: 0, maximum: 1}
+              height: {type: number, exclusiveMinimum: 0, maximum: 1}
+    CitationUrlPreview:
+      type: object
+      additionalProperties: false
+      required: [url, citation]
+      properties:
+        url:
+          type: string
+          format: uri
+        citation:
+          $ref: "#/components/schemas/CitationLocation"
+    CitationTextPreview:
+      type: object
+      additionalProperties: false
+      required: [text, truncated, citation]
+      properties:
+        text:
+          type: string
+        truncated:
+          type: boolean
+        citation:
+          $ref: "#/components/schemas/CitationLocation"
     Id:
       type: string
       format: uuid
@@ -3340,6 +3506,7 @@ components:
         - word
         - powerpoint
         - markdown
+        - text
         - video
     Document:
       type: object
@@ -3591,6 +3758,9 @@ components:
       properties:
         id:
           $ref: "#/components/schemas/Id"
+        number:
+          type: [integer, "null"]
+          minimum: 1
         sourceType:
           const: document
         title:
@@ -3631,6 +3801,9 @@ components:
       properties:
         id:
           $ref: "#/components/schemas/Id"
+        number:
+          type: [integer, "null"]
+          minimum: 1
         sourceType:
           const: video
         title:
@@ -3669,6 +3842,9 @@ components:
       properties:
         id:
           $ref: "#/components/schemas/Id"
+        number:
+          type: [integer, "null"]
+          minimum: 1
         sourceType:
           const: web
         title:

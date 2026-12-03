@@ -310,7 +310,7 @@ async def test_chat_cache_recovers_from_redis_failure_and_is_removed_on_delete(p
             run_job(job_for_turn(postgres, second.json()["id"]), 1)
         assert histories[1] == [
             {"role": "user", "content": "关于索引"},
-            {"role": "assistant", "content": "已持久化回答"},
+            {"role": "assistant", "content": "已持久化回答", "sameScope": True},
         ]
         assert (await owner.delete(session)).status_code == 204
         assert redis.exists(key) == 0

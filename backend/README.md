@@ -46,7 +46,9 @@ Worker 与 API 共用数据库、Redis、RustFS、Elasticsearch 和模型配置�
 
 设置 `DASHSCOPE_API_KEY` 后可执行文档向量化、视频解析和问答。设置 `WEB_SEARCH_API_KEY` 后，用户可在单轮内开启博查检索。默认视频上限为 3600 秒，每约 30 秒采样一段，引用时间按原视频计。Markdown 在 Worker 内解析。
 
-浏览器通过短期签名地址读取文件。部署时为 `RUSTFS_PUBLIC_ENDPOINT` 设置浏览器可达的对象地址，并将工作台公开来源加入 RustFS 的 `RUSTFS_CORS_ALLOWED_ORIGINS`。浏览器拉取 Markdown 预览需要该来源获准，视频的对象地址需支持字节范围请求。 [API 契约](../docs/api/README.md#http-约定)
+浏览器通过短期签名地址读取文件。部署时为 `RUSTFS_PUBLIC_ENDPOINT` 设置浏览器可达的对象地址，并将工作台公开来源加入 RustFS 的 `RUSTFS_CORS_ALLOWED_ORIGINS`。浏览器拉取 PDF、TXT 和 Markdown 的原文引用预览需要该来源获准，视频的对象地址需支持字节范围请求。 [API 契约](../docs/api/README.md#http-约定)
+
+迁移 `20261203_01` 增加 TXT 文档类型。存在 TXT 文档时，降级到旧版前需先处理这些记录，旧版数据库约束不支持该类型。
 
 ## 目录
 

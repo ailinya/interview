@@ -1,7 +1,8 @@
 from pathlib import Path
 import re
 
-from app.modules.documents.parsers.chunks import Section
+from app.modules.documents.parsers.chunks import LINE_BREAK, Section, utf16_length
+from app.modules.documents.parsers.text import read_source_text
 
 
 HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)\s*#*\s*$")
@@ -13,7 +14,29 @@ def parse_markdown(path: Path) -> list[Section]:
     headings: dict[int, str] = {}
     lines = []
     fence = None
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
+    start_offset = 0
+    start_line = 1
+    offset = 0
+    line_number = 1
+
+    def finish_section():
+        text = "".join(lines)
+        if text.strip():
+            # Older Markdown uploads may contain nulls past the upload signature.
+            metadata = {"startOffset": start_offset, "startLine": start_line}
+            if "\0" in text:
+                metadata = {}
+            sections.append(
+                Section(text=text, heading_path=list(headings.values()), source_metadata=metadata)
+            )
+
+    for raw_line in read_source_text(path).splitlines(keepends=True):
+        line = raw_line.rstrip("\r\n")
+        if not lines:
+            start_offset = offset
+            start_line = line_number
+        offset += utf16_length(raw_line)
+        line_number += len(LINE_BREAK.findall(raw_line))
         delimiter = FENCE.match(line)
         if delimiter:
             marker, suffix = delimiter.groups()
@@ -21,15 +44,12 @@ def parse_markdown(path: Path) -> list[Section]:
                 fence = marker
             elif marker.startswith(fence) and not suffix.strip():
                 fence = None
-            lines.append(line)
+            lines.append(raw_line)
             continue
 
         match = HEADING.match(line) if fence is None else None
         if match:
-            if "".join(lines).strip():
-                sections.append(
-                    Section(text="\n".join(lines), heading_path=list(headings.values()))
-                )
+            finish_section()
             lines.clear()
             level = len(match[1])
             headings = {
@@ -37,9 +57,6 @@ def parse_markdown(path: Path) -> list[Section]:
             }
             headings[level] = match[2]
         else:
-            lines.append(line)
-    if "".join(lines).strip():
-        sections.append(
-            Section(text="\n".join(lines), heading_path=list(headings.values()))
-        )
+            lines.append(raw_line)
+    finish_section()
     return sections

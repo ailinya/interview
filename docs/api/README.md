@@ -1,6 +1,6 @@
 # 知屿 API 契约
 
-契约版本为 `0.1.0`，服务地址为同源 `/api/v1`。契约包含 78 个 HTTP 操作，对应 P0 15 个、P1 16 个、P2 20 个、P3 27 个。各操作通过 `x-phase` 标明交付阶段。 [OpenAPI 3.1 契约](openapi.yaml)
+契约版本为 `0.1.0`，服务地址为同源 `/api/v1`。契约包含 80 个 HTTP 操作，对应 P0 15 个、P1 18 个、P2 20 个、P3 27 个。各操作通过 `x-phase` 标明交付阶段。 [OpenAPI 3.1 契约](openapi.yaml)
 
 ## 项目基线
 
@@ -21,6 +21,7 @@
 - **请求与分页**。JSON 字段用 camelCase，ID 使用 UUID，时间使用 UTC RFC 3339。文件使用 `multipart/form-data`，逐文件提交。列表统一返回 `items` 和可空的 `nextCursor`，默认每页 20，最多 100。游标为不透明值，下一页沿用原筛选参数。目录和文件默认按名称、ID 升序，问答和工具调用按业务序号升序，其他列表默认按创建时间和 ID 降序。
 - **任务与幂等**。`202` 表示已受理，使用 `Location` 查询当前状态。客户端在任务到达终态后停止轮询。带 `Idempotency-Key` 的操作按账号、操作和路径记录键，从首次受理起至少保留 24 小时。相同键及相同请求重放首次受理结果，键对应不同请求时返回 `409`。上传按表单字段与文件内容比较。`429` 或 `503` 的响应可用 `Retry-After` 指定建议等待时间。
 - **文件访问**。播放或下载先访问业务接口并检查授权。默认以 `303` 返回短期签名地址。浏览器发送 `Accept: application/json` 时，以 `200` 和 `{url}` 取得地址并直接加载媒体。签名 URL 不应作为持久数据保存。视频定位单位为毫秒，文档页码从 1 起算。
+- **知识库文件操作**。`GET /documents/{documentId}/preview` 返回预览地址或 Word、PowerPoint 的正文。`GET /documents/{documentId}/download` 返回保留原文件名的附件下载地址。`DELETE /documents/{documentId}` 删除文件并撤销检索可见性。
 - **错误**。错误正文采用 `application/problem+json`，包含 `type`、`title`、`status` 和 `code`，可附 `requestId`、面向用户的 `detail` 和字段错误。客户端可按稳定的 `code` 匹配业务分支。业务任务查询返回 `200` 时，仍需根据任务状态和 `failure` 处理异步失败。
 
 | HTTP | 常见业务错误 |
@@ -39,7 +40,7 @@
 | 流程 | 前端依据 |
 | --- | --- |
 | 文档索引 | 从上传响应取得 `documentId` 和 `jobId`。任务失败时查看 `stage` 和 `failure.retryable`。重建期间通过 `publishedVersionId` 判断旧版本是否仍可检索。 |
-| 引用问答 | 提交问题时选择一个授权范围，逐轮控制联网。用会话 ID 和轮次 ID 恢复原始问题、回答和引用。`evidenceStatus=insufficient` 提示证据不足。视频引用用 `startMs` 定位。 |
+| 引用问答 | 提交问题时选择一个授权范围，逐轮控制联网。用会话 ID 和轮次 ID 恢复原始问题、回答和引用。正文编号与引用的 `number` 对应。`evidenceStatus=insufficient` 提示证据不足。文档引用携带 `documentVersionId` 和 `chunkId` 请求预览。视频引用用 `startMs` 定位。 |
 | 网页采集 | 通过 `resultStatus=partial` 提示部分成功，通过工具调用接口按真实顺序展示调用、耗时和失败原因。重试保留已获取的素材与既有执行记录。 |
 | 文章保存和导入 | 读取文章后用 `If-Match` 提交保存。发生 `412` 时保留本地草稿并读取服务端版本。导入传具体 `articleVersionId` 和目标目录，同一版本与目录返回已有文档和任务。 |
 | 面试作答 | 使用场次快照题目的 ID 提交回答。录音先上传，再以返回的音频 ID 登记回答。提交后可继续，刷新用同一场次查询。 |

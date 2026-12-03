@@ -1,3 +1,4 @@
+from codecs import getincrementaldecoder
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import PurePosixPath
@@ -21,6 +22,7 @@ SUPPORTED_TYPES = {
     ),
     ".md": ("markdown", "text/markdown; charset=utf-8"),
     ".markdown": ("markdown", "text/markdown; charset=utf-8"),
+    ".txt": ("text", "text/plain; charset=utf-8"),
     ".mp4": ("video", "video/mp4"),
     ".mov": ("video", "video/quicktime"),
     ".webm": ("video", "video/webm"),
@@ -88,7 +90,18 @@ def validate_upload(
 
     stream.seek(0)
     digest = sha256()
-    while block := stream.read(1024 * 1024):
-        digest.update(block)
-    stream.seek(0)
+    decoder = getincrementaldecoder("utf-8-sig")() if extension == ".txt" else None
+    try:
+        while block := stream.read(1024 * 1024):
+            digest.update(block)
+            if decoder is not None:
+                if b"\0" in block:
+                    raise Problem(415, "UNSUPPORTED_FILE_TYPE", "TXT 文件必须是 UTF-8 纯文本")
+                decoder.decode(block)
+        if decoder is not None:
+            decoder.decode(b"", final=True)
+    except UnicodeDecodeError:
+        raise Problem(415, "UNSUPPORTED_FILE_TYPE", "TXT 文件必须是 UTF-8 纯文本") from None
+    finally:
+        stream.seek(0)
     return UploadMetadata(name, *file_type, size, digest.hexdigest())

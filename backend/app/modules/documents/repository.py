@@ -1,11 +1,11 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.pagination import paginate
 from app.core.errors import resource_not_found
-from app.modules.documents.models import Document, DocumentVersion
+from app.modules.documents.models import Document, DocumentChunk, DocumentVersion
 from app.modules.jobs.models import Job
 from app.modules.knowledge_base.models import KnowledgeBase
 
@@ -41,6 +41,63 @@ def owned_job(db: Session, owner_id: UUID, job_id: UUID, *, lock: bool = False) 
     if job is None:
         raise resource_not_found()
     return job
+
+
+def preview_chunks(db: Session, document: Document, limit: int) -> list[str]:
+    if document.published_version_id is None:
+        return []
+    return list(
+        db.scalars(
+            select(DocumentChunk.content)
+            .where(
+                DocumentChunk.document_id == document.id,
+                DocumentChunk.document_version_id == document.published_version_id,
+            )
+            .order_by(DocumentChunk.chunk_index)
+            .limit(limit)
+        )
+    )
+
+
+def published_citation_chunk(
+    db: Session, document: Document, version_id: UUID, chunk_id: UUID
+) -> DocumentChunk:
+    if document.published_version_id != version_id:
+        raise resource_not_found()
+    chunk = db.scalar(
+        select(DocumentChunk).where(
+            DocumentChunk.id == chunk_id,
+            DocumentChunk.document_id == document.id,
+            DocumentChunk.document_version_id == version_id,
+        )
+    )
+    if chunk is None:
+        raise resource_not_found()
+    return chunk
+
+
+def citation_context(
+    db: Session, chunk: DocumentChunk, *, same_page: bool
+) -> tuple[list[DocumentChunk], bool]:
+    scope = (
+        DocumentChunk.document_id == chunk.document_id,
+        DocumentChunk.document_version_id == chunk.document_version_id,
+    )
+    query = select(DocumentChunk).where(
+        *scope, DocumentChunk.chunk_index.between(chunk.chunk_index - 2, chunk.chunk_index + 2)
+    )
+    if same_page and chunk.page_number is not None:
+        query = query.where(DocumentChunk.page_number == chunk.page_number)
+    chunks = list(db.scalars(query.order_by(DocumentChunk.chunk_index)))
+    truncated = bool(db.scalar(
+        select(DocumentChunk.id).where(
+            *scope, or_(
+                DocumentChunk.chunk_index < chunks[0].chunk_index,
+                DocumentChunk.chunk_index > chunks[-1].chunk_index,
+            )
+        ).limit(1)
+    ))
+    return chunks, truncated
 
 
 def list_jobs(

@@ -22,6 +22,37 @@ class DocumentUrl(ResponseModel):
     url: str
 
 
+class DocumentTextPreview(ResponseModel):
+    text: str
+    truncated: bool
+
+
+class CitationPreviewBox(ResponseModel):
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    width: float = Field(gt=0, le=1)
+    height: float = Field(gt=0, le=1)
+
+
+class CitationPreviewLocation(ResponseModel):
+    excerpt: str
+    page_number: int | None = Field(default=None, ge=1)
+    heading_path: list[str] | None = None
+    start_offset: int | None = Field(default=None, ge=0)
+    end_offset: int | None = Field(default=None, ge=0)
+    start_line: int | None = Field(default=None, ge=1)
+    end_line: int | None = Field(default=None, ge=1)
+    boxes: list[CitationPreviewBox] | None = None
+
+
+class CitationUrlPreview(DocumentUrl):
+    citation: CitationPreviewLocation
+
+
+class CitationTextPreview(DocumentTextPreview):
+    citation: CitationPreviewLocation
+
+
 class JobFailure(ResponseModel):
     code: str
     message: str

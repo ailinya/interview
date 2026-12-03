@@ -91,17 +91,19 @@ def _latest_turn(db: Session, session_id: UUID) -> ChatTurn | None:
 def _answer(turn: ChatTurn) -> dict | None:
     if turn.answer_message_id is None:
         return None
+    references = [
+        ref
+        for record in turn.retrieval_records
+        if record.attempt == turn.job.attempt and record.payload.get("source") == "answer_provenance"
+        for ref in record.payload["documents"]
+    ]
     return {
         "messageId": str(turn.answer_message_id),
         "content": turn.answer_content,
         "evidenceStatus": turn.evidence_status,
         "citations": [citation.payload for citation in turn.citations],
-        "_documentIds": [
-            ref["documentId"]
-            for record in turn.retrieval_records
-            if record.attempt == turn.job.attempt and record.payload.get("source") == "answer_provenance"
-            for ref in record.payload["documents"]
-        ],
+        "_documentIds": [ref["documentId"] for ref in references],
+        "_documentRefs": references,
     }
 
 
@@ -280,7 +282,18 @@ def _read_recent_turns(db: Session, session_id: UUID) -> list[dict]:
             ChatTurn.session_id == session_id, ChatTurn.answer_message_id.is_not(None),
         ).order_by(ChatTurn.sequence.desc()).limit(6)
     ))
-    return [{"question": turn.question, "answer": _answer(turn)} for turn in reversed(turns)]
+    return [
+        {
+            "question": turn.question, "answer": _answer(turn), "scope": turn.scope, "allowWeb": turn.allow_web,
+            "publicQueries": [
+                record.payload["publicQuery"]
+                for record in turn.retrieval_records
+                if record.attempt == turn.job.attempt and record.payload.get("source") == "web"
+                and isinstance(record.payload.get("publicQuery"), str)
+            ],
+        }
+        for turn in reversed(turns)
+    ]
 
 
 def _recent_turns(db: Session, session: ChatSession, *, refresh: bool = False) -> list[dict]:
@@ -290,23 +303,36 @@ def _recent_turns(db: Session, session: ChatSession, *, refresh: bool = False) -
                 key = _cache_key(session.owner_id, session.id)
                 if not refresh and (value := redis.get(key)) is not None:
                     cached = json.loads(value)
-                    if cached["revision"] == session.history_revision:
+                    if cached.get("schemaVersion") == 3 and cached["revision"] == session.history_revision:
                         return cached["turns"]
                 turns = _read_recent_turns(db, session.id)
-                redis.setex(key, 1800, json.dumps({"revision": session.history_revision, "turns": turns}))
+                redis.setex(key, 1800, json.dumps({
+                    "schemaVersion": 3, "revision": session.history_revision, "turns": turns,
+                }))
                 return turns
     except (RedisError, ValueError, TypeError, KeyError):
         pass
     return _read_recent_turns(db, session.id)
 
 
-def model_history(db: Session, session: ChatSession) -> list[dict]:
+def model_history(db: Session, session: ChatSession, scope: dict, allow_web: bool) -> list[dict]:
+    from app.modules.retrieval.service import current_evidence_ids
+
     turns = _recent_turns(db, session)
     answers = _visible_answers(db, session.owner_id, [turn["answer"] for turn in turns])
     history = []
     for turn, answer in zip(turns, answers, strict=True):
         history.append({"role": "user", "content": turn["question"]})
-        history.append({"role": "assistant", "content": answer["content"]})
+        same_scope = turn.get("scope") == scope and (allow_web or turn.get("allowWeb") is False)
+        if same_scope:
+            references = answer.get("_documentRefs") or [
+                item for item in answer["citations"] if "chunkId" in item
+            ]
+            active = current_evidence_ids(db, session.owner_id, scope, references)
+            same_scope = active == {item["chunkId"] for item in references}
+        history.append({"role": "assistant", "content": answer["content"], "sameScope": same_scope})
+        if allow_web:
+            history.extend({"role": "public_search", "content": query} for query in turn.get("publicQueries", []))
     return history
 
 

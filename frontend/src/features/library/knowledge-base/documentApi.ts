@@ -18,6 +18,21 @@ export type DocumentJob = {
 }
 
 type Submission = { documentId: string; jobId: string }
+type DocumentUrl = { url: string }
+type DocumentTextPreview = { text: string; truncated: boolean }
+export type CitationDocument = { documentVersionId: string; chunkId: string }
+export type CitationBox = { x: number; y: number; width: number; height: number }
+export type CitationLocation = {
+  excerpt: string
+  pageNumber?: number
+  headingPath?: string[]
+  startOffset?: number
+  endOffset?: number
+  startLine?: number
+  endLine?: number
+  boxes?: CitationBox[]
+}
+export type DocumentPreview = (DocumentUrl | DocumentTextPreview) & { citation?: CitationLocation }
 
 export type DocumentApi = ReturnType<typeof createDocumentApi>
 
@@ -36,8 +51,14 @@ export function createDocumentApi(request: ApiRequest) {
       return request<Submission>(documents, { method: 'POST', body, idempotencyKey, onUploadProgress })
     },
     detail: (id: string, signal?: AbortSignal) => request<Document>(path(id), { signal }),
-    content: (id: string, disposition: 'inline' | 'attachment', signal?: AbortSignal) =>
-      request<{ url: string }>(`${path(id)}/content?disposition=${disposition}`, { signal }),
+    preview(id: string, signal?: AbortSignal, citation?: CitationDocument) {
+      const query = citation && new URLSearchParams({
+        documentVersionId: citation.documentVersionId, chunkId: citation.chunkId,
+      })
+      return request<DocumentPreview>(`${path(id)}/preview${query ? `?${query}` : ''}`, { signal })
+    },
+    download: (id: string, signal?: AbortSignal) =>
+      request<DocumentUrl>(`${path(id)}/download`, { signal }),
     remove: (id: string) => request<void>(path(id), { method: 'DELETE' }),
     reindex: (id: string, idempotencyKey: string) =>
       request<Submission>(`${path(id)}/reindex`, { method: 'POST', idempotencyKey }),

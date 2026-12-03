@@ -334,6 +334,17 @@
   gap: 8px;
 }
 
+.document-preview-container {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+}
+
+.document-preview-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .document-pdf,
 .document-video {
   display: block;
@@ -343,11 +354,40 @@
   border-radius: 8px;
 }
 
-.document-pdf { height: min(62vh, 620px); }
-.document-video { max-height: 60vh; background: #15242a; }
+.document-pdf { height: min(72dvh, 900px); }
+.pdf-citation-preview { margin-top: 12px; }
+.pdf-citation-toolbar { margin-bottom: 8px; }
+.pdf-citation-scroll {
+  max-height: min(68dvh, 850px);
+  overflow: auto;
+  border-radius: 8px;
+  background: #edf2f3;
+}
+.pdf-citation-page {
+  position: relative;
+  margin: 8px auto;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.pdf-citation-page canvas { display: block; width: 100%; height: 100%; }
+.pdf-citation-highlight {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  background: rgb(250 204 21 / 48%);
+  outline: 1px solid rgb(161 98 7 / 52%);
+  border-radius: 2px;
+}
+.document-citation-highlight { background: #fef08a; color: inherit; }
+.document-video {
+  max-height: 72dvh;
+  object-fit: contain;
+  background: #15242a;
+}
 
 .document-markdown {
-  max-height: min(60vh, 560px);
+  max-height: min(72dvh, 900px);
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

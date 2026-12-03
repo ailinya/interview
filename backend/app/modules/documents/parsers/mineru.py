@@ -49,6 +49,18 @@ def _consume_artifact(client: httpx.Client, link: str) -> dict:
         return json.loads(bundle.read(descriptor))
 
 
+def _normalized_box(value: object) -> dict[str, float] | None:
+    # MinerU structured_content retains DocVortex's page-relative [x0, y0, x1, y1].
+    if not isinstance(value, (list, tuple)) or len(value) != 4:
+        return None
+    if not all(type(item) in (int, float) for item in value):
+        return None
+    x0, y0, x1, y1 = value
+    if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
+        return None
+    return {"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0}
+
+
 def _parse_sections(structured: dict, *, positional_pages: bool) -> list[Section]:
     sections: list[Section] = []
     titles: dict[int, str] = {}
@@ -71,12 +83,15 @@ def _parse_sections(structured: dict, *, positional_pages: bool) -> list[Section
                     depth: title for depth, title in titles.items() if depth < level
                 }
                 titles[level] = text
+            metadata = {"blockType": kind, "parser": "mineru"}
+            if positional_pages and (box := _normalized_box(block.get("bbox"))):
+                metadata["boxes"] = [box]
             sections.append(
                 Section(
                     text="\n\n".join(part for part in (text, *notes) if part),
                     page_number=page_number,
                     heading_path=list(titles.values()),
-                    source_metadata={"blockType": kind, "parser": "mineru"},
+                    source_metadata=metadata,
                 )
             )
     return sections

@@ -56,7 +56,7 @@ class Document(Base):
         ),
         CheckConstraint("size_bytes > 0", name="ck_documents_size_positive"),
         CheckConstraint(
-            "kind IN ('pdf', 'word', 'powerpoint', 'markdown', 'video')",
+            "kind IN ('pdf', 'word', 'powerpoint', 'markdown', 'text', 'video')",
             name="ck_documents_kind",
         ),
         CheckConstraint(

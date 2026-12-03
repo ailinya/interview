@@ -14,6 +14,7 @@ from app.modules.documents.models import Document, DocumentChunk, DocumentVersio
 from app.modules.documents.parsers.chunks import Section, split_sections
 from app.modules.documents.parsers.markdown import parse_markdown
 from app.modules.documents.parsers.mineru import parse_document
+from app.modules.documents.parsers.text import parse_text
 from app.modules.documents.service import _cleanup
 from app.modules.jobs.models import Job
 from app.modules.jobs.service import JobError, dispatch_job, worker_engine
@@ -71,6 +72,14 @@ def _parse_document(object_key: str, filename: str, kind: str) -> list[Section]:
                 raise JobError(
                     "MARKDOWN_ENCODING_INVALID",
                     "Markdown 文件必须使用 UTF-8",
+                    retryable=False,
+                ) from exc
+        if kind == "text":
+            try:
+                return parse_text(path)
+            except (UnicodeDecodeError, ValueError) as exc:
+                raise JobError(
+                    "DOCUMENT_PARSE_INVALID", "TXT 文件必须是 UTF-8 纯文本",
                     retryable=False,
                 ) from exc
         if kind == "video":

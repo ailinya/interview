@@ -44,9 +44,9 @@ def _invalid_output() -> JobError:
     return JobError("MODEL_RESPONSE_INVALID", "模型响应格式不符合预期")
 
 
-def structured_response(schema, messages):
+def chat_model() -> ChatOpenAI:
     settings = get_settings()
-    model = ChatOpenAI(
+    return ChatOpenAI(
         model=settings.qwen_chat_model,
         api_key=_api_key(),
         base_url=str(settings.dashscope_openai_base_url),
@@ -54,6 +54,26 @@ def structured_response(schema, messages):
         max_retries=0,
         temperature=0,
     )
+
+
+def invoke_chat_agent(invoke):
+    model = get_settings().qwen_chat_model
+    started = perf_counter()
+    try:
+        response = invoke()
+    except APIError as exc:
+        error = _model_error(getattr(exc, "status_code", None))
+        _model_log(model, started, error=error.failure["code"])
+        raise error from None
+    usage = next((message.usage_metadata for message in response.result
+                  if getattr(message, "usage_metadata", None) is not None), None)
+    _model_log(model, started, usage=usage)
+    return response
+
+
+def structured_response(schema, messages):
+    settings = get_settings()
+    model = chat_model()
     started = perf_counter()
     try:
         output = model.with_structured_output(

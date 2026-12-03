@@ -19,11 +19,14 @@ type Props = {
   onNewFolder: () => void
   onRename: (node: FolderNode) => void
   onDelete: (node: FolderNode) => void
-  onDetails: (node: FileNode) => void
+  downloadingId: string | null
+  onPreview: (node: FileNode) => void
+  onDeleteFile: (node: FileNode) => void
+  onDownload: (node: FileNode) => void
   onUpload: () => void
 }
 
-const formats = { pdf: 'PDF', word: 'Word', powerpoint: 'PPT', markdown: 'Markdown', video: '视频' }
+const formats = { pdf: 'PDF', word: 'Word', powerpoint: 'PPT', markdown: 'Markdown', video: '视频', text: 'TXT' }
 const processing = {
   pending: { type: 'waiting', label: '等待处理' },
   running: { type: 'processing', label: '处理中' },
@@ -39,10 +42,11 @@ function sizeLabel(bytes: number) {
 }
 
 export function DirectoryTable({
-  api, directory, entryId, branch, revision, retryBranch, onSelect, onNewFolder, onRename, onDelete, onDetails, onUpload,
+  api, directory, entryId, branch, revision, retryBranch, onSelect, onNewFolder, onRename, onDelete,
+  downloadingId, onPreview, onDeleteFile, onDownload, onUpload,
 }: Props) {
   const [query, setQuery] = useState('')
-  const [search, setSearch] = useState<{ query: string; items: WorkspaceNode[]; error?: string }>()
+  const [search, setSearch] = useState<{ query: string; revision: number; items: WorkspaceNode[]; error?: string }>()
   const [searchAttempt, setSearchAttempt] = useState(0)
   const { knowledgeBaseId, folderId } = getLocation(directory)
   const filter = entryId ? '' : query.trim()
@@ -53,10 +57,10 @@ export function DirectoryTable({
     const timer = window.setTimeout(() => {
       void api.directory(knowledgeBaseId, folderId, filter, controller.signal).then(
         (response) => {
-          if (!controller.signal.aborted) setSearch({ query: filter, items: directoryItems(response) })
+          if (!controller.signal.aborted) setSearch({ query: filter, revision, items: directoryItems(response) })
         },
         (error: unknown) => {
-          if (!controller.signal.aborted) setSearch({ query: filter, items: [], error: describeApiError(error) })
+          if (!controller.signal.aborted) setSearch({ query: filter, revision, items: [], error: describeApiError(error) })
         },
       )
     }, 250)
@@ -66,7 +70,7 @@ export function DirectoryTable({
     }
   }, [api, filter, folderId, knowledgeBaseId, revision, searchAttempt])
 
-  const activeSearch = filter && search?.query === filter ? search : null
+  const activeSearch = filter && search?.query === filter && search.revision === revision ? search : null
   const rows = filter
     ? activeSearch?.items ?? []
     : (branch?.items ?? []).filter((item) => !entryId || entryId === item.id)
@@ -76,7 +80,7 @@ export function DirectoryTable({
   const columns: TableColumnsType<WorkspaceNode> = [
     {
       title: '名称',
-      width: '33%',
+      width: '30%',
       render: (_, item) => {
         const icon = item.kind === 'file' ? item.format === 'video' ? 'video' : 'file' : 'folder'
         return (
@@ -103,7 +107,7 @@ export function DirectoryTable({
     },
     {
       title: '上传时间',
-      width: '19%',
+      width: '17%',
       render: (_, item) => item.kind === 'file' ? displayDate.format(new Date(item.createdAt)) : '—',
     },
     {
@@ -117,14 +121,20 @@ export function DirectoryTable({
     },
     {
       title: '操作',
-      width: 86,
+      width: 144,
       render: (_, item) => item.kind === 'folder' ? (
         <div className="directory-row-actions">
           <Button type="link" size="small" aria-label={`重命名 ${item.name}`} onClick={() => onRename(item)}>重命名</Button>
           <Button type="link" size="small" danger aria-label={`删除 ${item.name}`} onClick={() => onDelete(item)}>删除</Button>
         </div>
-      ) : item.kind === 'file' && <Button type="link" size="small" onClick={() => onDetails(item)}
-        aria-label={`文档详情 ${item.name}`}>详情</Button>,
+      ) : item.kind === 'file' && (
+        <div className="directory-row-actions">
+          <Button type="link" size="small" aria-label={`预览 ${item.name}`} onClick={() => onPreview(item)}>预览</Button>
+          <Button type="link" size="small" danger aria-label={`删除 ${item.name}`} onClick={() => onDeleteFile(item)}>删除</Button>
+          <Button type="link" size="small" aria-label={`下载 ${item.name}`} onClick={() => onDownload(item)}
+            loading={downloadingId === item.id} disabled={downloadingId !== null && downloadingId !== item.id}>下载</Button>
+        </div>
+      ),
     },
   ]
 

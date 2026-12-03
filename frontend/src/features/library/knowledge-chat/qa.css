@@ -316,6 +316,20 @@
 .turn-status { display: flex; align-items: center; gap: 7px; color: #40545c; font-size: 13px; }
 .live-answer-content { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .live-answer-content p { margin: 8px 0; }
+.inline-citation {
+  margin-inline: 2px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #315bcc;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+.inline-citation:hover { background: #edf2ff; text-decoration: underline; }
+.inline-citation:focus-visible { outline: 2px solid currentColor; }
+.answer-sources-title { color: #526079; font-size: 12px; font-weight: 600; }
 .chat-scope-tree { max-height: 45vh; overflow: auto; }
 .chat-option-hint { color: #52686d; font-size: 13px; overflow-wrap: anywhere; }
 .citation-excerpt { margin: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; }

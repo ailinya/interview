@@ -52,7 +52,7 @@ class DocumentResponse(TimestampedResponse):
     folder_id: UUID | None
     name: str
     original_filename: str
-    kind: Literal["pdf", "word", "powerpoint", "markdown", "video"]
+    kind: Literal["pdf", "word", "powerpoint", "markdown", "text", "video"]
     media_type: str
     size_bytes: int
     source: Literal["upload", "article_import"]

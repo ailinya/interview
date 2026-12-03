@@ -8,7 +8,7 @@ export type KnowledgeScope =
   | { type: 'folder'; folderId: string }
   | { type: 'document'; documentId: string }
 
-type CitationBase = { id: string; title: string; excerpt: string }
+type CitationBase = { id: string; title: string; excerpt: string; number?: number | null }
 type DocumentReference = { documentId: string; documentVersionId: string; chunkId: string }
 
 export type Citation =

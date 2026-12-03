@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../../components/Icon'
 import { KnowledgeTree } from '../../../components/KnowledgeTree'
 import { describeApiError, isAborted, type ApiRequest } from '../../../services/apiClient'
-import { DocumentDialog } from './DocumentDialog'
+import { DocumentDialog, downloadOriginal } from './DocumentDialog'
 import { DirectoryDialog, type DirectoryAction, type DirectoryFields } from './DirectoryDialog'
 import { DirectoryTable } from './DirectoryTable'
 import { createKnowledgeApi } from './knowledgeApi'
@@ -11,6 +11,8 @@ import type { DocumentApi } from './documentApi'
 import type { DocumentTasks } from './useDocumentTasks'
 import { getLocation, usePersonalKnowledge, type DirectoryNode, type FileNode, type WorkspaceNode } from './usePersonalKnowledge'
 import { getScopeChoice, type ScopeChoice } from '../knowledge-chat/ChatScopePicker'
+
+type DocumentAction = { type: 'delete'; file: FileNode } | { type: 'reindex'; file: FileNode; key: string }
 
 export function PersonalKnowledgePage({ request, documents, tasks, onQa }: {
   request: ApiRequest
@@ -23,12 +25,14 @@ export function PersonalKnowledgePage({ request, documents, tasks, onQa }: {
   const tree = usePersonalKnowledge(api)
   const [action, setAction] = useState<DirectoryAction | null>(null)
   const [revision, setRevision] = useState(0)
-  const [detail, setDetail] = useState<FileNode>()
-  const [documentAction, setDocumentAction] = useState<{ type: 'delete' | 'reindex'; file: FileNode; key: string }>()
+  const [documentDialog, setDocumentDialog] = useState<{ file: FileNode; mode: 'detail' | 'preview' }>()
+  const [documentAction, setDocumentAction] = useState<DocumentAction>()
   const [committing, setCommitting] = useState(false)
   const [documentError, setDocumentError] = useState('')
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const downloadRequest = useRef<AbortController | null>(null)
   const lastDocumentsRevision = useRef(tasks.revision)
   const directory = tree.directory
   const selected = tree.selected
@@ -40,6 +44,8 @@ export function PersonalKnowledgePage({ request, documents, tasks, onQa }: {
       if (node.kind !== 'file' && tree.branches[node.id]) tree.loadBranch(node)
     }
   }, [tasks.revision, tree.branches, tree.byId, tree.loadBranch])
+
+  useEffect(() => () => downloadRequest.current?.abort(), [])
 
   function sendFiles(files: File[], target: DirectoryNode) {
     if (!files.length) return
@@ -56,13 +62,14 @@ export function PersonalKnowledgePage({ request, documents, tasks, onQa }: {
     setCommitting(true)
     setDocumentError('')
     try {
-      const { type, file, key } = documentAction
+      const { type, file } = documentAction
       if (type === 'delete') {
         await documents.remove(file.id)
-        tree.select(file.parentId)
+        const parent = tree.byId.get(file.parentId)
+        if (parent && parent.kind !== 'file') tree.removeFile(file, parent)
         tasks.forgetDocument(file.id)
       } else {
-        await documents.reindex(file.id, key)
+        await documents.reindex(file.id, documentAction.key)
         tasks.documentsChanged()
       }
       setDocumentAction(undefined)
@@ -71,6 +78,26 @@ export function PersonalKnowledgePage({ request, documents, tasks, onQa }: {
       if (!isAborted(failure)) setDocumentError(describeApiError(failure))
     } finally {
       setCommitting(false)
+    }
+  }
+
+  function confirmDeleteDocument(file: FileNode) {
+    setDocumentError('')
+    setDocumentAction({ type: 'delete', file })
+  }
+
+  async function downloadFile(file: FileNode) {
+    if (downloadRequest.current) return
+    const controller = new AbortController()
+    downloadRequest.current = controller
+    setDownloadingId(file.id)
+    try {
+      await downloadOriginal(documents, file.id, file.originalFilename, controller.signal)
+    } catch (failure) {
+      if (!controller.signal.aborted && !isAborted(failure)) void message.error(describeApiError(failure))
+    } finally {
+      downloadRequest.current = null
+      if (!controller.signal.aborted) setDownloadingId(null)
     }
   }
 
@@ -170,15 +197,12 @@ export function PersonalKnowledgePage({ request, documents, tasks, onQa }: {
               <div className="head-actions">
                 <Button onClick={() => onQa(getScopeChoice(selected))}>在此范围提问</Button>
                 {selected.kind === 'file' && <>
-                  <Button type="primary" onClick={() => setDetail(selected)}>文档详情</Button>
+                  <Button type="primary" onClick={() => setDocumentDialog({ file: selected, mode: 'detail' })}>文档详情</Button>
                   <Button onClick={() => {
                     setDocumentError('')
                     setDocumentAction({ type: 'reindex', file: selected, key: crypto.randomUUID() })
                   }}>重建索引</Button>
-                  <Button danger onClick={() => {
-                    setDocumentError('')
-                    setDocumentAction({ type: 'delete', file: selected, key: crypto.randomUUID() })
-                  }}>删除文档</Button>
+                  <Button danger onClick={() => confirmDeleteDocument(selected)}>删除文档</Button>
                 </>}
                 {selected.kind !== 'file' && (
                   <>
@@ -197,7 +221,7 @@ export function PersonalKnowledgePage({ request, documents, tasks, onQa }: {
               <input
                 type="file"
                 multiple
-                accept=".pdf,.doc,.docx,.ppt,.pptx,.md,.markdown,.mp4,.mov,.webm"
+                accept=".pdf,.doc,.docx,.ppt,.pptx,.md,.markdown,.txt,.mp4,.mov,.webm"
                 hidden
                 ref={input}
                 aria-label="选择待上传文件"
@@ -241,7 +265,10 @@ export function PersonalKnowledgePage({ request, documents, tasks, onQa }: {
               onNewFolder={() => setAction({ type: 'create-folder', parent: directory })}
               onRename={(node) => actionOn('edit', node)}
               onDelete={(node) => actionOn('delete', node)}
-              onDetails={setDetail}
+              downloadingId={downloadingId}
+              onPreview={(file) => setDocumentDialog({ file, mode: 'preview' })}
+              onDeleteFile={confirmDeleteDocument}
+              onDownload={(file) => void downloadFile(file)}
               onUpload={openFilePicker}
             />
           </>
@@ -259,8 +286,9 @@ export function PersonalKnowledgePage({ request, documents, tasks, onQa }: {
         )}
       </main>
       {action && <DirectoryDialog action={action} onSubmit={save} onCancel={() => setAction(null)} />}
-      {detail && <DocumentDialog key={detail.id} api={documents} title={detail.name} target={{ id: detail.id }}
-        onClose={() => setDetail(undefined)} />}
+      {documentDialog && <DocumentDialog key={documentDialog.file.id} api={documents} title={documentDialog.file.name}
+        target={{ id: documentDialog.file.id }} initialMode={documentDialog.mode}
+        onClose={() => setDocumentDialog(undefined)} />}
       {documentAction && <Modal open
         title={documentAction.type === 'delete' ? '删除文档' : '重建索引'}
         okText={documentAction.type === 'delete' ? '确认删除' : '确认重建'}

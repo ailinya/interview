@@ -9,12 +9,16 @@ from app.api.idempotency import IdempotencyKey
 from app.api.pagination import Cursor, Page, PageLimit
 from app.api.schemas import RequestModel
 from app.api.v1.knowledge_bases import prevent_private_cache
-from app.core.errors import Problem
+from app.core.errors import Problem, validation_problem
 from app.core.security import require_same_origin
 from app.modules.documents import repository, service
+from app.modules.documents.preview import build_citation_preview
 from app.modules.documents.schemas import (
+    CitationTextPreview,
+    CitationUrlPreview,
     DocumentJobResponse,
     DocumentSubmission,
+    DocumentTextPreview,
     DocumentUrl,
     JobStatus,
 )
@@ -151,6 +155,49 @@ def open_document_content(
     ):
         return JSONResponse({"url": url}, headers=headers)
     return RedirectResponse(url, status_code=303, headers=headers)
+
+
+@router.get(
+    "/{documentId}/preview",
+    response_model=CitationUrlPreview | CitationTextPreview | DocumentUrl | DocumentTextPreview,
+    response_model_exclude_none=True,
+    operation_id="previewDocument",
+)
+def preview_document(
+    document_id: DocumentId,
+    db: Database,
+    user: CurrentUser,
+    document_version_id: Annotated[UUID | None, Query(alias="documentVersionId")] = None,
+    chunk_id: Annotated[UUID | None, Query(alias="chunkId")] = None,
+):
+    if (document_version_id is None) != (chunk_id is None):
+        field = "documentVersionId" if document_version_id is None else "chunkId"
+        raise validation_problem(
+            [{"location": "query", "field": field, "message": "必须同时提供文档版本和引用分块"}]
+        )
+    document = repository.owned_document(db, user.id, document_id, lock=chunk_id is not None)
+    if document_version_id is not None and chunk_id is not None:
+        return build_citation_preview(db, document, document_version_id, chunk_id)
+    if document.kind not in {"word", "powerpoint"}:
+        return DocumentUrl(url=service.content_url(document, "inline"))
+
+    limit = 100
+    chunks = repository.preview_chunks(db, document, limit + 1)
+    if not chunks:
+        raise Problem(409, "INVALID_STATE", "正文暂不可预览，可以下载原文件")
+    return DocumentTextPreview(
+        text="\n\n".join(chunks[:limit]), truncated=len(chunks) > limit
+    )
+
+
+@router.get(
+    "/{documentId}/download",
+    response_model=DocumentUrl,
+    operation_id="downloadDocument",
+)
+def download_document(document_id: DocumentId, db: Database, user: CurrentUser):
+    document = repository.owned_document(db, user.id, document_id)
+    return DocumentUrl(url=service.content_url(document, "attachment"))
 
 
 @router.post(

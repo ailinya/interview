@@ -1,5 +1,5 @@
 import { Alert, Button, Checkbox, Empty, Input, Modal, Spin } from 'antd'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../../components/Icon'
 import { describeApiError, isAborted, type ApiRequest } from '../../../services/apiClient'
 import { DocumentDialog, safeHttpUrl } from '../knowledge-base/DocumentDialog'
@@ -8,6 +8,7 @@ import { createKnowledgeApi, type KnowledgeApi } from '../knowledge-base/knowled
 import { isActiveJob } from '../knowledge-base/useDocumentTasks'
 import { ChatScopePicker, scopeLabel, type ScopeChoice } from './ChatScopePicker'
 import { createChatApi, type ChatSession, type Citation } from './chatApi'
+import { splitCitationContent } from './citationContent'
 import { useChatThread } from './useChatThread'
 
 type ChatApi = ReturnType<typeof createChatApi>
@@ -41,12 +42,19 @@ function ChatThread({ api, knowledge, documents, sessionId, initialScope, onCrea
   const [text, setText] = useState('')
   const [allowWeb, setAllowWeb] = useState(false)
   const [reference, setReference] = useState<Citation>()
+  const [referenceNumber, setReferenceNumber] = useState<number>()
   const [opening, setOpening] = useState(false)
   const conversation = useRef<HTMLDivElement>(null)
   const last = turns.at(-1)
   const recentScope = last && { scope: last.scope, name: scopeLabel(last.scope) }
   const selectedScope: ScopeChoice | undefined = choice ?? initialScope ?? recentScope ?? defaultScope
   const hasExplicitScope = !!(choice ?? initialScope ?? recentScope)
+
+  function showReference(citation: Citation, number = citation.number ?? undefined) {
+    setOpening(false)
+    setReference(citation)
+    setReferenceNumber(number)
+  }
 
   useEffect(() => {
     if (hasExplicitScope) return
@@ -99,17 +107,23 @@ function ChatThread({ api, knowledge, documents, sessionId, initialScope, onCrea
               <div className="live-answer-content">
                 {turn.answer.evidenceStatus === 'insufficient' &&
                   <Alert type="warning" showIcon title="当前范围内资料证据不足" />}
-                <p>{turn.answer.content}</p>
-                <div className="citations">
-                  {turn.answer.citations.map((citation, number) => (
-                    <Button key={citation.id} onClick={() => {
-                      setOpening(false)
-                      setReference(citation)
-                    }}>
-                      <span>[{number + 1}]</span>{citation.title}{referenceLabel(citation) && ` · ${referenceLabel(citation)}`}
-                    </Button>
-                  ))}
-                </div>
+                <p>{splitCitationContent(turn.answer.content, turn.answer.citations).map((part, index) => (
+                  typeof part === 'string' ? <Fragment key={index}>{part}</Fragment> : <button
+                    key={index} type="button" className="inline-citation" onClick={() => showReference(part)}
+                    aria-label={`引用 ${part.number} · ${part.title}`}>
+                    [{part.number}]
+                  </button>
+                ))}</p>
+                {turn.answer.citations.length > 0 && <section className="answer-sources" aria-label="引用来源">
+                  <div className="answer-sources-title">引用来源</div>
+                  <div className="citations">
+                    {turn.answer.citations.map((citation, index) => (
+                      <Button key={citation.id} onClick={() => showReference(citation, citation.number ?? index + 1)}>
+                        <span>[{citation.number ?? index + 1}]</span>{citation.title}{referenceLabel(citation) && ` · ${referenceLabel(citation)}`}
+                      </Button>
+                    ))}
+                  </div>
+                </section>}
               </div>
             </div>}
           </div>
@@ -144,11 +158,14 @@ function ChatThread({ api, knowledge, documents, sessionId, initialScope, onCrea
         setChoice(scope)
         setEditingScope(false)
       }} onClose={() => setEditingScope(false)} />}
-      {reference && !opening && <Modal title={reference.title} open onCancel={() => setReference(undefined)} footer={[
+      {reference && !opening && <Modal title={referenceNumber ? `[${referenceNumber}] ${reference.title}` : reference.title}
+        open onCancel={() => setReference(undefined)} footer={[
         reference.sourceType === 'web'
           ? <Button key="source" type="primary" target="_blank" rel="noreferrer"
             href={safeHttpUrl(reference.url)?.href} disabled={!safeHttpUrl(reference.url)}>打开原网页</Button>
-          : <Button key="source" type="primary" onClick={() => setOpening(true)}>定位原资料</Button>,
+          : <Button key="source" type="primary" onClick={() => setOpening(true)}>
+            {reference.sourceType === 'video' ? '定位原视频' : '查看原文'}
+          </Button>,
         <Button key="close" onClick={() => setReference(undefined)}>关闭</Button>,
       ]}>
         {referenceLabel(reference) && <p>{referenceLabel(reference)}</p>}
@@ -156,9 +173,12 @@ function ChatThread({ api, knowledge, documents, sessionId, initialScope, onCrea
       </Modal>}
       {reference && opening && reference.sourceType !== 'web' && <DocumentDialog
         api={documents} title={reference.title} initialMode="preview"
-        target={reference.sourceType === 'video'
-          ? { id: reference.documentId, startMs: reference.startMs }
-          : { id: reference.documentId, pageNumber: reference.pageNumber ?? undefined, headingPath: reference.headingPath }}
+        target={{
+          id: reference.documentId,
+          citation: { documentVersionId: reference.documentVersionId, chunkId: reference.chunkId },
+          ...(reference.sourceType === 'video' ? { startMs: reference.startMs }
+            : { pageNumber: reference.pageNumber ?? undefined, headingPath: reference.headingPath }),
+        }}
         onClose={() => setOpening(false)} />}
     </main>
   )

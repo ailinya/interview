@@ -25,7 +25,7 @@ export type Document = {
   folderId: string | null
   name: string
   originalFilename: string
-  kind: 'pdf' | 'word' | 'powerpoint' | 'markdown' | 'video'
+  kind: 'pdf' | 'word' | 'powerpoint' | 'markdown' | 'video' | 'text'
   mediaType: string
   sizeBytes: number
   source: 'upload' | 'article_import'

@@ -162,8 +162,18 @@ export function usePersonalKnowledge(api: KnowledgeApi) {
     }
   }
 
+  function removeFile(file: FileNode, parentNode: DirectoryNode) {
+    branchRequests.current.get(parentNode.id)?.abort()
+    branchRequests.current.delete(parentNode.id)
+    setBranches((current) => ({
+      ...current,
+      [parentNode.id]: { items: current[parentNode.id]?.items.filter((item) => item.id !== file.id) ?? [] },
+    }))
+    setSelectedId((current) => current === file.id ? parentNode.id : current)
+  }
+
   return {
     items, byId, selected, directory, libraries, branches, expandedIds,
-    select: setSelectedId, expand, loadLibraries, loadBranch, updateLibrary, updateFolder, remove,
+    select: setSelectedId, expand, loadLibraries, loadBranch, updateLibrary, updateFolder, remove, removeFile,
   }
 }

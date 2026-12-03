@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+test('directory file actions call the protected preview, download and delete endpoints', async () => {
+  const { createDocumentApi } = await import('../src/features/library/knowledge-base/documentApi.ts')
+  const calls = []
+  const api = createDocumentApi(async (...args) => { calls.push(args) })
+  const signal = new AbortController().signal
+  await api.preview('document-1', signal)
+  await api.download('document-1', signal)
+  await api.remove('document-1')
+  assert.deepEqual(calls, [
+    ['/documents/document-1/preview', { signal }],
+    ['/documents/document-1/download', { signal }],
+    ['/documents/document-1', { method: 'DELETE' }],
+  ])
+})
+
 test('multipart uploads keep the account bearer and idempotency key without forcing a content type', async (t) => {
   const { createAccountRequests } = await import('../src/services/apiClient.ts')
   const { createDocumentApi } = await import('../src/features/library/knowledge-base/documentApi.ts')

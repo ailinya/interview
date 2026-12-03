@@ -19,13 +19,13 @@ from app.core.config import get_settings
 from app.infrastructure.search import elasticsearch
 from app.infrastructure.storage import rustfs
 from app.modules.documents import ingestion, service
-from app.modules.documents.models import Document, DocumentChunk
+from app.modules.documents.models import Document, DocumentChunk, DocumentVersion
 from app.modules.jobs.models import Job
 from app.modules.jobs.service import run_job
 from app.main import app
 
 
-ORIGIN = "http://zhiyu-testserver"
+ORIGIN = "http://127.0.0.1:5173"
 
 
 @pytest.fixture
@@ -156,6 +156,11 @@ async def test_document_http_contract_and_private_range(p1_documents):
                 await other.post("documents", data=data, files=files, headers=headers)
             ).status_code == 404
             assert (await other.get(f"documents/{document}/content")).status_code == 404
+            assert (await other.get(f"documents/{document}/preview")).status_code == 404
+            assert (
+                await other.get(f"documents/{document}/download")
+            ).status_code == 404
+            assert (await other.delete(f"documents/{document}")).status_code == 404
             assert (await other.get(f"documents/jobs/{job}")).status_code == 404
 
             listing = await owner.get(
@@ -174,7 +179,13 @@ async def test_document_http_contract_and_private_range(p1_documents):
             )
             assert json_url.status_code == 200
             assert "no-store" in json_url.headers["Cache-Control"]
-            url = json_url.json()["url"]
+            preview = await owner.get(f"documents/{document}/preview")
+            assert preview.status_code == 200
+            assert "no-store" in preview.headers["Cache-Control"]
+            url = preview.json()["url"]
+            download = await owner.get(f"documents/{document}/download")
+            assert download.status_code == 200
+            assert "no-store" in download.headers["Cache-Control"]
             async with httpx.AsyncClient(trust_env=False) as objects:
                 partial = await objects.get(
                     url, headers={"Range": "bytes=4-7", "Origin": ORIGIN}
@@ -183,6 +194,10 @@ async def test_document_http_contract_and_private_range(p1_documents):
                 assert partial.content == b"ftyp"
                 assert partial.headers["content-range"] == f"bytes 4-7/{len(source)}"
                 assert partial.headers["access-control-allow-origin"] in {"*", ORIGIN}
+                original = await objects.get(download.json()["url"])
+                assert original.status_code == 200 and original.content == source
+                assert original.headers["content-disposition"].startswith("attachment;")
+                assert "clip.mp4" in original.headers["content-disposition"]
                 unsigned = await objects.get(url.split("?", 1)[0])
                 assert unsigned.status_code in (401, 403)
                 await sleep(3)
@@ -190,9 +205,169 @@ async def test_document_http_contract_and_private_range(p1_documents):
         finally:
             assert (await owner.delete(f"documents/{document}")).status_code == 204
             assert (await owner.get(f"documents/{document}")).status_code == 404
+            assert (await owner.get(f"documents/{document}/preview")).status_code == 404
+            assert (
+                await owner.get(f"documents/{document}/download")
+            ).status_code == 404
             assert (
                 await owner.delete(f"knowledge-bases/{base}/folders/{folder}")
             ).status_code == 204
+            _run_cleanup(p1_documents)
+
+
+@pytest.mark.anyio
+async def test_office_preview_uses_only_the_published_version(p1_documents):
+    async with _client() as owner, _client() as other:
+        await _account(owner, "OfficeOwner")
+        await _account(other, "OtherReader")
+        response = await owner.post("knowledge-bases", json={"name": "Office previews"})
+        assert response.status_code == 201
+        base = UUID(response.json()["id"])
+        document_id = uuid4()
+        published_id, draft_id = uuid4(), uuid4()
+        with Session(p1_documents) as db, db.begin():
+            db.add(
+                Document(
+                    id=document_id,
+                    knowledge_base_id=base,
+                    name="report.docx",
+                    original_filename="report.docx",
+                    kind="word",
+                    source="upload",
+                    media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    size_bytes=100,
+                    processing_status="running",
+                )
+            )
+            db.flush()
+            db.add_all(
+                DocumentVersion(id=id_, document_id=document_id)
+                for id_ in (published_id, draft_id)
+            )
+            db.flush()
+            for version_id, index, content in (
+                (published_id, 1, "第二段"),
+                (published_id, 0, "第一段"),
+                (draft_id, 0, "未发布正文"),
+            ):
+                db.add(
+                    DocumentChunk(
+                        document_id=document_id,
+                        document_version_id=version_id,
+                        knowledge_base_id=base,
+                        chunk_index=index,
+                        content=content,
+                        heading_path=[],
+                        source_metadata={},
+                    )
+                )
+
+        path = f"documents/{document_id}/preview"
+        unavailable = await owner.get(path)
+        assert unavailable.status_code == 409
+        assert unavailable.json()["code"] == "INVALID_STATE"
+        with Session(p1_documents) as db, db.begin():
+            db.get(Document, document_id).published_version_id = published_id
+
+        preview = await owner.get(path)
+        assert preview.status_code == 200
+        assert preview.json() == {"text": "第一段\n\n第二段", "truncated": False}
+        assert (await other.get(path)).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_citation_preview_locates_late_chunk_and_rejects_other_versions(p1_documents):
+    async with _client() as owner, _client() as other:
+        await _account(owner, "CitationOwner")
+        await _account(other, "CitationOther")
+        base = UUID((await owner.post("knowledge-bases", json={"name": "Cited office"})).json()["id"])
+        document_id, live_version, draft_version = uuid4(), uuid4(), uuid4()
+        cited_chunk, draft_chunk = uuid4(), uuid4()
+        pieces = ["同样的内容"] * 110 + ["💡 前一段", "被引用的一段", "后续内容"]
+        with Session(p1_documents) as db, db.begin():
+            document = Document(
+                id=document_id, knowledge_base_id=base,
+                name="long.docx", original_filename="long.docx",
+                kind="word", source="upload", media_type="application/msword",
+                size_bytes=100, processing_status="ready",
+            )
+            db.add(document)
+            db.flush()
+            db.add_all([DocumentVersion(id=version, document_id=document_id)
+                        for version in (live_version, draft_version)])
+            db.flush()
+            document.published_version_id = live_version
+            for version, texts in ((live_version, pieces), (draft_version, ["未发布"])):
+                for index, content in enumerate(texts):
+                    chunk_id = draft_chunk if version == draft_version else cited_chunk if index == 111 else uuid4()
+                    db.add(DocumentChunk(
+                        id=chunk_id, document_id=document_id, document_version_id=version,
+                        knowledge_base_id=base, chunk_index=index, content=content,
+                        heading_path=["附录"], source_metadata={},
+                    ))
+
+        path = f"documents/{document_id}/preview"
+        pair = {"documentVersionId": str(live_version), "chunkId": str(cited_chunk)}
+        response = await owner.get(path, params=pair)
+        assert response.status_code == 200
+        assert "no-store" in response.headers["Cache-Control"]
+        data = response.json()
+        assert data["truncated"] is True
+        location = data["citation"]
+        assert location["headingPath"] == ["附录"]
+        assert location["excerpt"] == "被引用的一段"
+        encoded = data["text"].encode("utf-16-le")
+        assert encoded[2 * location["startOffset"]:2 * location["endOffset"]].decode("utf-16-le") == location["excerpt"]
+        assert (await owner.get(path, params={"chunkId": str(cited_chunk)})).status_code == 422
+        assert (await other.get(path, params=pair)).status_code == 404
+        for version, chunk in ((live_version, draft_chunk), (draft_version, draft_chunk)):
+            assert (await owner.get(path, params={
+                "documentVersionId": str(version), "chunkId": str(chunk)
+            })).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_plain_text_upload_indexes_and_previews_exact_original(p1_documents, monkeypatch):
+    monkeypatch.setattr(ingestion, "embed", lambda texts: [[1, 0, 1] for _ in texts])
+    original = "  \r\n  💡 Repetition marker abcdef\r\n"
+    raw = original.encode("utf-8-sig")
+    async with _client() as owner:
+        await _account(owner, "PlainTextOwner")
+        base = (await owner.post("knowledge-bases", json={"name": "Plain text exhibits"})).json()["id"]
+        submitted = await owner.post(
+            "documents",
+            data={"knowledgeBaseId": base},
+            files={"file": ("notes.txt", raw, "text/plain")},
+            headers={"Idempotency-Key": "notes-txt"},
+        )
+        assert submitted.status_code == 202, submitted.json()
+        document_id, job_id = (submitted.json()[key] for key in ("documentId", "jobId"))
+        path = f"documents/{document_id}/preview"
+        try:
+            run_job(UUID(job_id), 1)
+            detail = (await owner.get(f"documents/{document_id}")).json()
+            assert (detail["kind"], detail["processingStatus"]) == ("text", "ready")
+            version_id = UUID(detail["publishedVersionId"])
+            chunk_ids = elasticsearch.search_chunks("Repetition", version_ids=[version_id], limit=5)
+            assert len(chunk_ids) == 1
+            preview = await owner.get(path, params={
+                "documentVersionId": str(version_id), "chunkId": str(chunk_ids[0])
+            })
+            assert preview.status_code == 200, preview.json()
+            result = preview.json()
+            target = result["citation"]
+            assert target["startLine"] == 2
+            assert target["endLine"] == 2
+            assert target["excerpt"] == original.strip()
+            async with httpx.AsyncClient(trust_env=False) as storage:
+                downloaded = await storage.get(result["url"])
+            assert downloaded.status_code == 200
+            assert downloaded.content == raw
+            encoded = downloaded.content.decode("utf-8-sig").encode("utf-16-le")
+            highlighted = encoded[target["startOffset"] * 2:target["endOffset"] * 2]
+            assert highlighted.decode("utf-16-le") == target["excerpt"]
+        finally:
+            assert (await owner.delete(f"documents/{document_id}")).status_code == 204
             _run_cleanup(p1_documents)
 
 

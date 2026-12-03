@@ -48,6 +48,7 @@ class CitationFields(ResponseModel):
     id: UUID
     title: str = Field(min_length=1, max_length=255)
     excerpt: str = Field(max_length=4000)
+    number: int | None = Field(default=None, ge=1, exclude_if=lambda value: value is None)
 
 
 class StoredCitation(CitationFields):

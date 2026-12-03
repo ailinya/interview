@@ -46,7 +46,7 @@ def process_chat_job(job_id: UUID, attempt: int) -> None:
             if exc.status == 404:
                 raise JobError("RELATED_RESOURCE_NOT_FOUND", "关联资料已删除或不可访问", retryable=False) from None
             raise
-        history = service.model_history(db, session)
+        history = service.model_history(db, session, scope, allow_web)
 
     result = generate_answer(
         owner_id, question=question, scope=scope, allow_web=allow_web, history=history,

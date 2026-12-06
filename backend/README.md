@@ -9,7 +9,7 @@
 ```powershell
 uv sync
 uv run alembic upgrade head
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 另开终端访问健康检查。
@@ -22,18 +22,13 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
 
 ## P1 文档入库和引用问答
 
-在仓库根目录启动 PostgreSQL、Redis、RustFS 和 Elasticsearch，再启动 MinerU 的可选配置。首次构建会安装解析依赖，首次解析 PDF 还会缓存模型。
+在仓库根目录启动 PostgreSQL、Redis、RustFS 和 Elasticsearch。
 
 ```powershell
 docker compose up -d --wait
-docker compose --profile mineru up -d --build mineru
 ```
 
-Windows 本机也可以启动本轮验证使用的 MinerU 4.2.3 `flash` 服务，解析地址同为 `http://127.0.0.1:18000`。
-
-```powershell
-uv tool run --from "mineru==4.2.3" --python 3.12 mineru-kit api-server --host 127.0.0.1 --port 18000 --tier flash --concurrency 1
-```
+在根目录 `.env` 配置 `MINERU_API_TOKEN`，默认 `MINERU_API_BASE` 为 `https://mineru.net`。Worker 会将 PDF、Word 和 PowerPoint 文件发送到 MinerU 官方在线 API 解析。配置或更新 Token 后重启 Worker。[MinerU API 文档](https://mineru.net/apiManage/docs)
 
 在 `backend/` 运行 `uv sync` 和 `uv run alembic upgrade head`。使用两个终端启动 Worker 和补发调度器。
 

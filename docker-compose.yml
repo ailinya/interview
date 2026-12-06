@@ -134,35 +134,6 @@ services:
     volumes:
       - kibana-data:/usr/share/kibana/data
 
-  mineru:
-    profiles: ["mineru"]
-    build:
-      context: .
-      args:
-        MINERU_VERSION: ${MINERU_VERSION:-4.2.3}
-      dockerfile_inline: |
-        FROM python:3.12-slim-bookworm
-        ARG MINERU_VERSION
-        RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
-            && apt-get -o Acquire::Retries=3 update \
-            && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgomp1 \
-            && rm -rf /var/lib/apt/lists/* \
-            && python -m pip install --no-cache-dir "mineru==$${MINERU_VERSION}"
-    restart: unless-stopped
-    environment:
-      MINERU_MODEL_SOURCE: ${MINERU_MODEL_SOURCE:-modelscope}
-    command: ["mineru-kit", "api-server", "--host", "0.0.0.0", "--port", "8000", "--tier", "${MINERU_TIER:-basic}", "--concurrency", "1"]
-    ports:
-      - "127.0.0.1:${MINERU_PORT:-18000}:8000"
-    volumes:
-      - mineru-cache:/root/.cache
-    healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/v1/health', timeout=3).close()"]
-      interval: 10s
-      timeout: 5s
-      retries: 15
-      start_period: 30s
-
 configs:
   pgadmin-servers:
     content: |
@@ -202,4 +173,3 @@ volumes:
   pgadmin-data:
   redisinsight-data:
   kibana-data:
-  mineru-cache:

@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     rustfs_region: str = "us-east-1"
     document_max_bytes: int = Field(default=100 * 1024**2, gt=0)
     document_url_ttl_seconds: int = Field(default=300, gt=0, le=900)
-    mineru_base_url: AnyHttpUrl | None = None
+    mineru_api_base: AnyHttpUrl = AnyHttpUrl("https://mineru.net")
+    mineru_api_token: SecretStr | None = None
     elasticsearch_url: AnyHttpUrl | None = None
     dashscope_api_key: SecretStr | None = None
     dashscope_base_url: AnyHttpUrl = AnyHttpUrl("https://dashscope.aliyuncs.com/api/v1")

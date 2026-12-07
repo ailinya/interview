@@ -119,6 +119,10 @@ def _chunk(engine, job_id: UUID, attempt: int) -> None:
                 "NO_PARSED_CONTENT", "未从文件中提取到可索引的正文", retryable=False
             )
         metadata = {"kind": document.kind, "source": document.source}
+        if document.source == "article_import":
+            from app.modules.organization.imports import document_provenance
+
+            metadata.update(document_provenance(db, document.id))
         db.add_all(
             DocumentChunk(
                 document_id=document.id,

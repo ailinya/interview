@@ -18,6 +18,8 @@ type RequestOptions = {
   accessToken?: string
   expectedUserId?: string
   idempotencyKey?: string
+  ifMatch?: string
+  onResponseHeaders?: (headers: Headers) => void
   onUploadProgress?: (percent: number) => void
 }
 
@@ -90,13 +92,15 @@ function upload(path: string, headers: Headers, body: FormData, signal: AbortSig
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, signal, accessToken, expectedUserId, idempotencyKey, onUploadProgress } = options
+  const { method = 'GET', body, signal, accessToken, expectedUserId, idempotencyKey,
+    ifMatch, onResponseHeaders, onUploadProgress } = options
   const headers = new Headers({ Accept: 'application/json, application/problem+json' })
   const form = body instanceof FormData ? body : undefined
   if (body !== undefined && !form) headers.set('Content-Type', 'application/json')
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
   if (expectedUserId) headers.set('X-Expected-User-Id', expectedUserId)
   if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey)
+  if (ifMatch) headers.set('If-Match', ifMatch)
 
   const url = `/api/v1${path}`
   const response = form && onUploadProgress
@@ -117,6 +121,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(response.status, problem ?? {})
   }
 
+  onResponseHeaders?.(response.headers)
   return response.status === 204 ? undefined as T : await response.json()
 }
 

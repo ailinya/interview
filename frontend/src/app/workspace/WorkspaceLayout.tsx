@@ -77,7 +77,7 @@ export function WorkspaceLayout({
           aria-label="业务模块"
           className="topnav"
           mode="horizontal"
-          items={modules.map(({ key, label }) => ({ key, label, disabled: !!account && key !== 'library' }))}
+          items={modules.map(({ key, label }) => ({ key, label, disabled: !!account && key === 'interview' }))}
           selectedKeys={[module]}
           onClick={({ key }) => onModuleChange?.(key as ModuleKey)}
         />
@@ -149,7 +149,7 @@ export function WorkspaceLayout({
               key,
               icon: <Icon name={icon} size={18} />,
               label,
-              disabled: !!account && key !== 'knowledge' && key !== 'qa',
+              disabled: !!account && (key === 'questions' || key === 'records'),
             }))}
             onClick={({ key }) => onPageChange?.(key as PageKey)}
           />

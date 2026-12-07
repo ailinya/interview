@@ -5,10 +5,12 @@ from app.api import idempotency as idempotency_models  # noqa: F401
 from app.core.config import get_settings
 from app.infrastructure.database.base import Base
 from app.modules.auth import models as auth_models  # noqa: F401
+from app.modules.collection import models as collection_models  # noqa: F401
 from app.modules.documents import models as document_models  # noqa: F401
 from app.modules.jobs import models as job_models  # noqa: F401
 from app.modules.knowledge_base import models as knowledge_models  # noqa: F401
 from app.modules.knowledge_chat import models as chat_models  # noqa: F401
+from app.modules.organization import models as organization_models  # noqa: F401
 
 database_url = get_settings().database_url
 if not database_url:

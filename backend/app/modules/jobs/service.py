@@ -167,4 +167,12 @@ def _handler_for(kind: str):
         from app.workers.knowledge_chat import process_chat_job
 
         return process_chat_job
+    if kind == "collection":
+        from app.workers.collection import process_collection_job
+
+        return process_collection_job
+    if kind == "organization":
+        from app.workers.organization import process_organization_job
+
+        return process_organization_job
     raise JobError("UNKNOWN_JOB_KIND", "任务类型不受支持", retryable=False)

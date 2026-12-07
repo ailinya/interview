@@ -12,10 +12,15 @@ import { createDocumentApi } from '../features/library/knowledge-base/documentAp
 import { DocumentTaskPopover } from '../features/library/knowledge-base/DocumentTaskPopover'
 import { useDocumentTasks } from '../features/library/knowledge-base/useDocumentTasks'
 import type { ScopeChoice } from '../features/library/knowledge-chat/ChatScopePicker'
+import { createKnowledgeApi } from '../features/library/knowledge-base/knowledgeApi'
+import { createCollectionApi } from '../features/collection/collectionApi'
+import type { OrganizationView } from '../features/collection/organization/PersonalOrganizePage'
 
 const CollectorPage = lazy(() => import('../features/collection/collector/CollectorPage'))
 const InterviewSession = lazy(() => import('../features/interview/session/InterviewSession'))
 const OrganizePage = lazy(() => import('../features/collection/organization/OrganizePage'))
+const PersonalCollectorPage = lazy(() => import('../features/collection/collector/PersonalCollectorPage'))
+const PersonalOrganizePage = lazy(() => import('../features/collection/organization/PersonalOrganizePage'))
 const QaPage = lazy(() => import('../features/library/knowledge-chat/QaPage'))
 const PersonalQaPage = lazy(() => import('../features/library/knowledge-chat/PersonalQaPage'))
 const QuestionsPage = lazy(() => import('../features/interview/question-generation/QuestionsPage'))
@@ -69,17 +74,32 @@ function DemoWorkspace({ onExit }: { onExit: () => void }) {
   )
 }
 
-type LibraryPage = 'knowledge' | 'qa'
+type AccountPage = 'knowledge' | 'qa' | 'collector' | 'organize'
+type WorkspaceState = {
+  page: AccountPage
+  sessionId: string | null
+  materials: string[]
+  organization: OrganizationView
+}
+const defaultOrganization: OrganizationView = { tab: 'generate', articleId: null }
 
-function readWorkspace(storageKey: string): { page: LibraryPage; sessionId: string | null } {
+function readWorkspace(storageKey: string): WorkspaceState {
+  const initial: WorkspaceState = { page: 'knowledge', sessionId: null, materials: [], organization: defaultOrganization }
   try {
-    const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null')
-    if (stored && typeof stored === 'object' && 'page' in stored && stored.page === 'qa') {
-      const sessionId = 'sessionId' in stored && typeof stored.sessionId === 'string' ? stored.sessionId : null
-      return { page: 'qa', sessionId }
+    const stored = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null')
+    if (stored?.page === 'qa' || stored?.page === 'knowledge' || stored?.page === 'collector' || stored?.page === 'organize') {
+      initial.page = stored.page
+    }
+    if (typeof stored?.sessionId === 'string') initial.sessionId = stored.sessionId
+    if (Array.isArray(stored?.materials)) {
+      initial.materials = [...new Set(stored.materials.filter((id: unknown): id is string => typeof id === 'string') as string[])].slice(0, 100)
+    }
+    if (stored?.organization?.tab === 'articles') initial.organization = {
+      tab: 'articles',
+      articleId: typeof stored.organization.articleId === 'string' ? stored.organization.articleId : null,
     }
   } catch { /* A workspace stays usable if browser storage is unavailable. */ }
-  return { page: 'knowledge', sessionId: null }
+  return initial
 }
 
 function AccountWorkspace({ user, request, logout, signingOut }: {
@@ -89,7 +109,10 @@ function AccountWorkspace({ user, request, logout, signingOut }: {
   const [workspace, setWorkspace] = useState(() => readWorkspace(storageKey))
   const [initialScope, setInitialScope] = useState<ScopeChoice>()
   const documents = useMemo(() => createDocumentApi(request), [request])
+  const knowledge = useMemo(() => createKnowledgeApi(request), [request])
+  const collection = useMemo(() => createCollectionApi(request), [request])
   const tasks = useDocumentTasks(documents)
+  const module = workspace.page === 'collector' || workspace.page === 'organize' ? 'collect' : 'library'
 
   useEffect(() => {
     try {
@@ -97,26 +120,48 @@ function AccountWorkspace({ user, request, logout, signingOut }: {
     } catch { /* Only restoring the current view requires storage. */ }
   }, [storageKey, workspace])
 
+  function show(page: AccountPage) {
+    setWorkspace((current) => ({ ...current, page }))
+  }
+
+  function chooseMaterials(materials: string[]) {
+    setWorkspace((current) => ({ ...current, materials }))
+  }
+
   return (
-    <WorkspaceLayout module="library" page={workspace.page}
+    <WorkspaceLayout module={module} page={workspace.page}
       account={{ user, onLogout: logout, signingOut }}
+      onModuleChange={(next) => {
+        if (next === 'collect' && module !== 'collect') show('collector')
+        if (next === 'library' && module !== 'library') show('knowledge')
+      }}
       onPageChange={(page) => {
-        if (page === 'knowledge' || page === 'qa') setWorkspace((current) => ({ ...current, page }))
+        if (page === 'knowledge' || page === 'qa' || page === 'collector' || page === 'organize') show(page)
       }}
       documentTasks={<DocumentTaskPopover tasks={tasks} />}>
       <Suspense fallback={<Spin className="page-loading" aria-label="页面加载中" />}>
-        {workspace.page === 'qa'
-          ? <PersonalQaPage request={request} documents={documents} sessionId={workspace.sessionId}
+        {workspace.page === 'qa' &&
+          <PersonalQaPage request={request} documents={documents} sessionId={workspace.sessionId}
             initialScope={initialScope}
             onSelect={(sessionId) => {
               setInitialScope(undefined)
-              setWorkspace({ page: 'qa', sessionId })
+              setWorkspace((current) => ({ ...current, sessionId }))
             }} />
-          : <PersonalKnowledgePage request={request} documents={documents} tasks={tasks}
+        }
+        {workspace.page === 'knowledge' &&
+          <PersonalKnowledgePage request={request} documents={documents} tasks={tasks}
             onQa={(scope) => {
               setInitialScope(scope)
-              setWorkspace({ page: 'qa', sessionId: null })
-            }} />}
+              setWorkspace((current) => ({ ...current, page: 'qa', sessionId: null }))
+            }} />
+        }
+        {workspace.page === 'collector' && <PersonalCollectorPage api={collection} userId={user.id}
+          selected={workspace.materials} onSelect={chooseMaterials}
+          onOrganize={() => setWorkspace((current) => ({ ...current, page: 'organize', organization: defaultOrganization }))} />}
+        {workspace.page === 'organize' && <PersonalOrganizePage api={collection} knowledge={knowledge}
+          documents={documents} tasks={tasks} userId={user.id} selected={workspace.materials}
+          view={workspace.organization} onView={(organization) => setWorkspace((current) => ({ ...current, organization }))}
+          onSelect={chooseMaterials} onCollect={() => show('collector')} onLibrary={() => show('knowledge')} />}
       </Suspense>
     </WorkspaceLayout>
   )

@@ -13,7 +13,7 @@ from app.infrastructure.storage import rustfs
 from app.modules.documents import repository
 from app.modules.documents.models import Document, DocumentVersion
 from app.modules.documents.schemas import DocumentJobResponse, DocumentSubmission
-from app.modules.documents.uploads import validate_upload
+from app.modules.documents.uploads import UploadMetadata, validate_upload
 from app.modules.jobs.models import Job
 from app.modules.jobs.service import dispatch_job, enqueue, requeue
 from app.modules.knowledge_base.service import get_base, get_folder
@@ -62,7 +62,42 @@ def _cleanup(
     )
 
 
-def _compensate_upload(
+def original_object_key(owner_id: UUID, document_id: UUID) -> str:
+    return f"documents/{owner_id}/{document_id}"
+
+
+def stage_original_document(
+    db: Session,
+    owner_id: UUID,
+    base_id: UUID,
+    folder_id: UUID | None,
+    document_id: UUID,
+    metadata: UploadMetadata,
+    stream: BinaryIO,
+    *,
+    source: str,
+) -> DocumentSubmission:
+    object_key = original_object_key(owner_id, document_id)
+    rustfs.store_object(object_key, stream, metadata.size, metadata.media_type)
+    document = Document(
+        id=document_id,
+        knowledge_base_id=base_id,
+        folder_id=folder_id,
+        name=metadata.name,
+        original_filename=metadata.name,
+        kind=metadata.kind,
+        media_type=metadata.media_type,
+        size_bytes=metadata.size,
+        source=source,
+        object_key=object_key,
+    )
+    db.add(document)
+    db.flush()
+    job = _begin_index(db, owner_id, document, "document_ingest")
+    return DocumentSubmission(document_id=document.id, job_id=job.id)
+
+
+def compensate_original_document(
     db: Session, owner_id: UUID, document_id: UUID, object_key: str
 ) -> None:
     try:
@@ -124,25 +159,11 @@ def upload(
         get_folder(db, base_id, folder_id, related=True, lock=True)
 
     document_id = uuid4()
-    object_key = f"documents/{owner_id}/{document_id}"
+    object_key = original_object_key(owner_id, document_id)
     try:
-        rustfs.store_object(object_key, stream, metadata.size, metadata.media_type)
-        document = Document(
-            id=document_id,
-            knowledge_base_id=base_id,
-            folder_id=folder_id,
-            name=metadata.name,
-            original_filename=metadata.name,
-            kind=metadata.kind,
-            media_type=metadata.media_type,
-            size_bytes=metadata.size,
-            source="upload",
-            object_key=object_key,
+        response = stage_original_document(
+            db, owner_id, base_id, folder_id, document_id, metadata, stream, source="upload"
         )
-        db.add(document)
-        db.flush()
-        job = _begin_index(db, owner_id, document, "document_ingest")
-        response = DocumentSubmission(document_id=document.id, job_id=job.id)
         save_replay(
             db,
             owner_id,
@@ -155,12 +176,12 @@ def upload(
         db.commit()
     except Exception as error:
         db.rollback()
-        _compensate_upload(db, owner_id, document_id, object_key)
+        compensate_original_document(db, owner_id, document_id, object_key)
         if isinstance(error, rustfs.StorageUnavailable):
             raise database_unavailable() from None
         raise
 
-    dispatch_job(job.id)
+    dispatch_job(response.job_id)
     return response
 
 

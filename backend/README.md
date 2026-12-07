@@ -45,6 +45,14 @@ Worker 与 API 共用数据库、Redis、RustFS、Elasticsearch 和模型配置�
 
 迁移 `20261203_01` 增加 TXT 文档类型。存在 TXT 文档时，降级到旧版前需先处理这些记录，旧版数据库约束不支持该类型。
 
+## P2 网页采集与文章整理
+
+在 P1 的基础设施上运行 `uv sync` 和 `uv run alembic upgrade head`，随后重启 API、Worker 和 Beat。设置 `DASHSCOPE_API_KEY` 以启用筛选与整理，设置 `WEB_SEARCH_API_KEY` 以启用关键词和自然语言目标采集。采集 Worker 需要读取公开 HTTP(S) 网页的网络权限。
+
+迁移 `20261207_01` 和 `20261207_02` 建立采集、整理、文章版本及导入表。采集检查点使用独立的 PostgreSQL schema，Worker 在首次执行时初始化检查点表。Worker 的数据库账号需要该 schema 的使用和建表权限。任务重试沿用原业务 ID，保留已保存的素材和实际工具记录。
+
+导入会将用户选择的文章版本存为 Markdown，沿用文档索引和重试流程。用户可在导入对话框或「上传任务」中读取索引进度。提供 `P0_TEST_DATABASE_URL` 和 `P2_TEST_DATABASE_URL` 可运行采集与整理的 PostgreSQL 集成测试。 [API 契约](../docs/api/README.md#网页采集9)
+
 ## 目录
 
 - `app/api/v1/` 放 `/api/v1` 的路由。

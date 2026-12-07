@@ -10,7 +10,7 @@ from time import perf_counter
 import httpx
 from langchain_core.exceptions import OutputParserException
 from langchain_openai import ChatOpenAI
-from openai import APIError, OpenAI
+from openai import APIError, APITimeoutError, OpenAI
 from pydantic import ValidationError
 
 from app.core.config import get_settings
@@ -44,19 +44,19 @@ def _invalid_output() -> JobError:
     return JobError("MODEL_RESPONSE_INVALID", "模型响应格式不符合预期")
 
 
-def chat_model() -> ChatOpenAI:
+def chat_model(*, timeout: float = 45) -> ChatOpenAI:
     settings = get_settings()
     return ChatOpenAI(
         model=settings.qwen_chat_model,
         api_key=_api_key(),
         base_url=str(settings.dashscope_openai_base_url),
-        timeout=45,
+        timeout=timeout,
         max_retries=0,
         temperature=0,
     )
 
 
-def invoke_chat_agent(invoke):
+def _invoke_chat(invoke, get_messages):
     model = get_settings().qwen_chat_model
     started = perf_counter()
     try:
@@ -65,21 +65,32 @@ def invoke_chat_agent(invoke):
         error = _model_error(getattr(exc, "status_code", None))
         _model_log(model, started, error=error.failure["code"])
         raise error from None
-    usage = next((message.usage_metadata for message in response.result
+    usage = next((message.usage_metadata for message in get_messages(response)
                   if getattr(message, "usage_metadata", None) is not None), None)
     _model_log(model, started, usage=usage)
     return response
 
 
-def structured_response(schema, messages):
+def invoke_chat_agent(invoke):
+    return _invoke_chat(invoke, lambda response: response.result)
+
+
+def invoke_chat_message(invoke):
+    return _invoke_chat(invoke, lambda response: [response])
+
+
+def structured_response(schema, messages, *, timeout: float = 45, method="function_calling"):
     settings = get_settings()
-    model = chat_model()
+    model = chat_model(timeout=timeout)
     started = perf_counter()
     try:
         output = model.with_structured_output(
-            schema, method="function_calling", include_raw=True
+            schema, method=method, include_raw=True
         ).invoke(messages)
         result = output["parsed"]
+    except APITimeoutError:
+        _model_log(settings.qwen_chat_model, started, error="MODEL_TIMEOUT")
+        raise JobError("MODEL_TIMEOUT", "模型请求超时，请稍后重试") from None
     except APIError as exc:
         error = _model_error(getattr(exc, "status_code", None))
         _model_log(settings.qwen_chat_model, started, error=error.failure["code"])

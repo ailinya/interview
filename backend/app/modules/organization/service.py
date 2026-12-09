@@ -59,6 +59,15 @@ def create_task(
         if error.status == 404:
             raise related_not_found() from None
         raise
+    previous_task_id = select(Job.id).where(
+        Job.owner_id == owner_id, Job.kind == JOB_KIND, Job.status == "succeeded",
+    ).order_by(Job.created_at.desc(), Job.id.desc()).limit(1).scalar_subquery()
+    previous_material_ids = set(db.scalars(
+        select(OrganizationSource.material_id).where(OrganizationSource.task_id == previous_task_id)
+    ))
+    materials = [material for material in materials if material.id not in previous_material_ids]
+    if not materials:
+        raise Problem(409, "ORGANIZATION_NO_NEW_MATERIALS", "所选素材上一次已整理，请选择其他素材")
     job = enqueue(db, owner_id=owner_id, kind=JOB_KIND, payload={}, stage="queued")
     db.add(OrganizationTask(
         id=job.id, configuration=payload.model_dump(mode="json", exclude={"material_ids"})

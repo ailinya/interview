@@ -24,7 +24,7 @@ class OrganizationCreate(RequestModel):
         list[UUID], Field(min_length=1, max_length=100, json_schema_extra={"uniqueItems": True}),
         AfterValidator(unique_ids),
     ]
-    title: Name
+    title: Name | None = None
     instructions: OrganizationNote = ""
     focus: OrganizationNote = ""
     outline: list[OutlineItem] = Field(default_factory=list, max_length=50)

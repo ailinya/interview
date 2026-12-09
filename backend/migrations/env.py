@@ -7,10 +7,13 @@ from app.infrastructure.database.base import Base
 from app.modules.auth import models as auth_models  # noqa: F401
 from app.modules.collection import models as collection_models  # noqa: F401
 from app.modules.documents import models as document_models  # noqa: F401
+from app.modules.interviews import models as interview_models  # noqa: F401
 from app.modules.jobs import models as job_models  # noqa: F401
 from app.modules.knowledge_base import models as knowledge_models  # noqa: F401
 from app.modules.knowledge_chat import models as chat_models  # noqa: F401
 from app.modules.organization import models as organization_models  # noqa: F401
+from app.modules.question_generation import models as generation_models  # noqa: F401
+from app.modules.saved_questions import models as question_models  # noqa: F401
 
 database_url = get_settings().database_url
 if not database_url:

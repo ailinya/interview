@@ -1,0 +1,123 @@
+.personal-questions {
+  min-width: 0;
+}
+
+.personal-questions .question-layout {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+
+.personal-question-form,
+.personal-question-fields,
+.personal-question-results,
+.personal-question-list,
+.personal-question-list > li {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.personal-question-form .form-card {
+  display: grid;
+  gap: 12px;
+}
+
+.personal-questions h2,
+.personal-question-list h3,
+.personal-question-list p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.personal-questions h2 {
+  font-size: 16px;
+}
+
+.personal-question-form .source-tabs,
+.personal-question-form .setting-row {
+  margin: 0;
+}
+
+.personal-question-fields {
+  gap: 6px;
+}
+
+.personal-question-fields label:not(:first-child) {
+  margin-top: 6px;
+}
+
+.personal-question-fields label > span,
+.question-selection,
+.personal-generation-summary dt {
+  color: var(--muted, #536671);
+}
+
+.personal-generation-summary {
+  display: grid;
+  gap: 12px;
+  text-align: start;
+}
+
+.personal-generation-summary dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.personal-generation-summary dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.personal-generation-summary dd {
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.personal-generation-summary dt {
+  flex-shrink: 0;
+}
+
+.personal-question-results {
+  margin-top: 16px;
+}
+
+.personal-question-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.question-selection {
+  margin-inline-end: auto;
+}
+
+.personal-question-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.personal-question-list > li {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.personal-question-list h3 {
+  font-size: 15px;
+}
+
+.personal-question-list summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--teal);
+}
+
+.personal-question-list details p {
+  margin-top: 6px;
+  white-space: pre-wrap;
+}

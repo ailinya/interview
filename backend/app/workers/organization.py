@@ -36,14 +36,14 @@ def process_organization_job(job_id: UUID, attempt: int) -> None:
 
     result = generation.generate_article(configuration, materials)
     markdown = generation.append_sources(result.markdown, materials)
-    details = result.model_dump(mode="json", exclude={"markdown", "summary"})
+    title = configuration.get("title") or result.title.strip()
+    details = result.model_dump(mode="json", exclude={"title", "markdown", "summary"})
 
     with Session(engine) as db, db.begin():
         job = _running_job(db, job_id, attempt)
         if job is None or job.result_ref is not None:
             return
         article_id, version_id = uuid4(), uuid4()
-        title = configuration["title"]
         db.add(Article(
             id=article_id, owner_id=job.owner_id, task_id=job.id, title=title,
             summary=result.summary, current_version_id=version_id,

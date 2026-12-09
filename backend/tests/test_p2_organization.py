@@ -118,6 +118,7 @@ async def start_organization(http, material_ids, title, key):
 
 def provider_article(source_numbers):
     return {
+        "title": "事务隔离概览",
         "summary": "事务隔离概述",
         "sections": [{"heading": "隔离级别", "source_numbers": source_numbers}],
         "key_points": ["可重复读"], "knowledge_points": ["并发更新"],
@@ -170,6 +171,35 @@ def test_organization_accepts_numeric_code_examples_and_appends_original_source(
     assert generation.append_sources(article.markdown, sources).endswith(
         "\n\n## 引用来源\n\n- [1] [真实来源](<https://example.com>)\n"
     )
+
+
+@pytest.mark.parametrize("digest_first", [False, True])
+def test_organization_keeps_page_footnotes_out_of_material_citations(monkeypatch, digest_first):
+    from app.modules.organization import generation
+
+    original_body = "智能体能够执行任务。[2][1]\n已有多种实现。[3]示例使用 `values[7]`。"
+    cleaned_body = "智能体能够执行任务。\n已有多种实现。示例使用 `values[7]`。"
+    sources = [{"number": 1, "title": "智能体", "body": original_body, "url": "https://example.com/agent"}]
+    if digest_first:
+        monkeypatch.setattr(generation, "DIRECT_INPUT_LIMIT", 0)
+
+    def respond(schema, messages, **_):
+        prompt, payload = messages[0][1], json.loads(messages[1][1])
+        if schema is generation.MaterialDigest:
+            assert payload["material"]["body"] == cleaned_body
+            return {"evidence": cleaned_body}
+        assert payload["materials"][0]["body"] == cleaned_body
+        assert "本次可用的素材编号：[1]" in prompt
+        assert "原网页的脚注" in prompt
+        return provider_article([1])
+
+    monkeypatch.setattr(generation.qwen, "structured_response", respond)
+
+    article = generation.generate_article({"title": "智能体"}, sources)
+
+    assert article.sections[0].source_numbers == [1]
+    assert sources[0]["body"] == original_body
+    assert "- [1] [智能体](<https://example.com/agent>)" in generation.append_sources(article.markdown, sources)
 
 
 def test_organization_distills_large_materials_without_losing_sources(monkeypatch):
@@ -256,6 +286,83 @@ def run_job(job_id, attempt=1):
     from app.modules.jobs.service import run_job as run_worker_job
 
     run_worker_job(UUID(job_id), attempt)
+
+
+@pytest.mark.anyio
+async def test_organization_generates_title_when_omitted(organization_database, monkeypatch):
+    from app.modules.organization import generation
+
+    provider_calls = []
+
+    def respond(schema, messages, *, method):
+        provider_calls.append((schema, method))
+        return {**provider_article([1]), "title": "事务隔离入门"}
+
+    monkeypatch.setattr(generation.qwen, "structured_response", respond)
+    async with client() as owner:
+        user_id = await account(owner, "OrganizationAutoTitleOwner")
+        source = material(organization_database, user_id, "事务隔离")
+        accepted = await owner.post(
+            "material-organizations", json={"materialIds": [source]},
+            headers={"Idempotency-Key": "auto-title"},
+        )
+        assert accepted.status_code == 202, accepted.text
+
+        task_id = accepted.json()["id"]
+        run_job(task_id)
+        task = (await owner.get(f"material-organizations/{task_id}")).json()
+        assert task["status"] == "succeeded", task
+        assert provider_calls == [(generation.GeneratedArticle, "json_mode")]
+        article_url = f"articles/{task['articleId']}"
+        article = (await owner.get(article_url)).json()
+        assert article["title"] == "事务隔离入门"
+        assert "## 引用来源" in article["markdown"]
+        version = (await owner.get(f"{article_url}/versions/{article['currentVersionId']}")).json()
+        assert version["title"] == article["title"]
+
+
+@pytest.mark.anyio
+async def test_organization_excludes_only_the_previous_successful_task(organization_database, monkeypatch):
+    from app.modules.organization import generation
+
+    provider_materials = []
+
+    def respond(_schema, messages, **_):
+        materials = json.loads(messages[1][1])["materials"]
+        provider_materials.append([(item["number"], item["title"]) for item in materials])
+        return provider_article([item["number"] for item in materials])
+
+    monkeypatch.setattr(generation.qwen, "structured_response", respond)
+    async with client() as owner:
+        owner_id = await account(owner, "OrganizationPreviousSourcesOwner")
+        earlier = material(organization_database, owner_id, "较早素材")
+        previous = material(organization_database, owner_id, "上次素材")
+        fresh = material(organization_database, owner_id, "新素材")
+        history = []
+        for material_id, key in [(earlier, "earlier"), (previous, "previous")]:
+            response = await start_organization(owner, [material_id], "旧笔记", key)
+            assert response.status_code == 202, response.text
+            task_id = response.json()["id"]
+            run_job(task_id)
+            task = (await owner.get(f"material-organizations/{task_id}")).json()
+            assert task["status"] == "succeeded"
+            history.append(task["articleId"])
+
+        duplicate = await start_organization(owner, [previous], "重复整理", "duplicate")
+        assert duplicate.status_code == 409, duplicate.text
+        assert duplicate.json()["code"] == "ORGANIZATION_NO_NEW_MATERIALS"
+
+        response = await start_organization(owner, [fresh, previous, earlier], "新笔记", "mixed")
+        assert response.status_code == 202, response.text
+        task_id = response.json()["id"]
+        run_job(task_id)
+        task = (await owner.get(f"material-organizations/{task_id}")).json()
+        assert task["status"] == "succeeded", task
+        assert provider_materials == [[(1, "较早素材")], [(1, "上次素材")], [(1, "新素材"), (2, "较早素材")]]
+        article = (await owner.get(f"articles/{task['articleId']}")).json()
+        assert [source["materialId"] for source in article["sources"]] == [fresh, earlier]
+        previous_article = (await owner.get(f"articles/{history[-1]}")).json()
+        assert [source["materialId"] for source in previous_article["sources"]] == [previous]
 
 
 @pytest.mark.anyio
@@ -360,6 +467,7 @@ async def test_organization_retry_snapshot_and_concurrent_article_updates(
         article = await owner.get(article_url)
         assert article.status_code == 200
         saved = article.json()
+        assert saved["title"] == "事务笔记"
         version_id = saved["currentVersionId"]
         assert (await other.get(article_url)).status_code == 404
         assert [source["materialId"] for source in saved["sources"]] == [material_b, material_a]
@@ -367,6 +475,7 @@ async def test_organization_retry_snapshot_and_concurrent_article_updates(
         assert saved["sources"][0]["url"] in saved["markdown"]
         with Session(organization_database) as db:
             version = db.get(ArticleVersion, UUID(version_id))
+            assert version.title == "事务笔记"
             assert version.outline_data["sections"] == [{"heading": "隔离级别", "source_numbers": [1, 2]}]
             assert version.outline_data["knowledge_points"] == ["并发更新"]
 
@@ -450,9 +559,9 @@ async def test_import_reuse_atomic_deletion_and_document_provenance(
         material_id = material(organization_database, owner_id, "导入来源")
         other_material = material(organization_database, other_id, "另一个来源")
         article_id = await generate(owner, material_id, "笔记甲", "note-a")
-        second_id = await generate(owner, material_id, "笔记乙", "note-b")
-        third_id = await generate(owner, material_id, "笔记丙", "note-c")
-        fourth_id = await generate(owner, material_id, "笔记丁", "note-d")
+        second_id = await generate(owner, material(organization_database, owner_id, "来源乙"), "笔记乙", "note-b")
+        third_id = await generate(owner, material(organization_database, owner_id, "来源丙"), "笔记丙", "note-c")
+        fourth_id = await generate(owner, material(organization_database, owner_id, "来源丁"), "笔记丁", "note-d")
         other_article = await generate(other, other_material, "他人的文章", "note-other")
         article_url = f"articles/{article_id}"
         source = await owner.get(article_url)

@@ -1,0 +1,33 @@
+.personal-record-panel,
+.personal-record-fields {
+  display: grid;
+  gap: 12px;
+}
+
+.personal-record-panel > .ant-input-search,
+.personal-record-panel > button {
+  justify-self: start;
+}
+
+.personal-record-panel > .ant-input-search {
+  width: min(360px, 100%);
+}
+
+.personal-record-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.personal-record-filters > .ant-input,
+.personal-record-filters > .ant-select {
+  width: 140px;
+}
+
+.personal-record-panel .ant-select {
+  min-width: 120px;
+}
+
+.personal-record-fields > .ant-btn {
+  justify-self: start;
+}

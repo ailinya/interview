@@ -1,0 +1,367 @@
+.p2-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 28px 36px;
+  min-width: 0;
+}
+
+.p2-page-head,
+.p2-actions,
+.p2-submit-row,
+.p2-material-head,
+.p2-editor-header,
+.p2-editor-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.p2-page-head {
+  justify-content: space-between;
+}
+
+.p2-page h1,
+.p2-page h2,
+.p2-page h3 {
+  margin: 0;
+}
+
+.p2-page h1 { font-size: 24px; }
+.p2-page h2 { font-size: 16px; }
+.p2-page h3 { font-size: 14px; }
+
+.p2-page-head p {
+  margin: 5px 0 0;
+  color: var(--muted, #526672);
+}
+
+.p2-panel {
+  padding: 16px;
+  background: #fff;
+  border: 1px solid var(--line, #dce7e7);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.p2-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+}
+
+.p2-stack > p,
+.p2-stack h3 {
+  margin: 0;
+}
+
+.p2-actions,
+.p2-editor-header {
+  flex-wrap: wrap;
+}
+
+.p2-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.p2-spacer,
+.p2-flex-fill {
+  flex: 1;
+  min-width: 0;
+}
+
+.p2-section-navigation {
+  min-height: 32px;
+}
+
+.p2-submit-row > .ant-select {
+  width: 150px;
+  flex: 0 0 150px;
+}
+
+.p2-search { width: min(100%, 280px); }
+
+.p2-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  color: var(--muted, #526672);
+}
+
+.p2-task-input,
+.p2-plain-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.p2-muted,
+.p2-material-summary,
+.p2-tool-list time {
+  font-size: 12px;
+  color: var(--muted, #526672);
+}
+
+.p2-error-text {
+  color: #a52b27;
+  overflow-wrap: anywhere;
+}
+
+.p2-scroll {
+  max-height: 54vh;
+  overflow: auto;
+}
+
+.p2-tool-list,
+.p2-article-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.p2-tool-list {
+  max-height: 340px;
+  overflow: auto;
+}
+
+.p2-tool-list li,
+.p2-article-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line, #dce7e7);
+  padding: 11px 0;
+}
+
+.p2-tool-list li > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.p2-tool-list time {
+  min-width: 64px;
+  text-align: right;
+}
+
+.p2-sequence {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  padding: 3px;
+  background: #e6f4ef;
+  color: #1f625a;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.p2-material-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.p2-material-grid:empty,
+.p2-material-list:empty { display: none; }
+
+.p2-material {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.p2-material-head {
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.p2-material-head > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #285e59;
+}
+
+.p2-material h3,
+.p2-material-summary,
+.p2-article-summary p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.p2-material h3 { -webkit-line-clamp: 2; margin-top: 8px; }
+.p2-material-summary { -webkit-line-clamp: 3; min-height: 18px; margin: 6px 0; }
+.p2-material-date { margin: 7px 0; }
+.p2-material .ant-btn-link { padding-inline: 0; }
+.p2-material .p2-actions { row-gap: 2px; }
+
+.p2-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 49px;
+  overflow: auto;
+}
+
+.p2-tags .ant-tag {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p2-material-list {
+  display: grid;
+  gap: 8px;
+  max-height: 600px;
+  overflow: auto;
+}
+
+.p2-organize-grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 1.55fr);
+  gap: 16px;
+}
+
+.p2-article-summary h3 { overflow-wrap: anywhere; }
+.p2-article-summary p { -webkit-line-clamp: 2; margin: 4px 0; }
+
+.p2-editor-header > .ant-input {
+  min-width: 215px;
+  font-weight: 650;
+}
+
+.p2-editor-body { padding: 0; }
+
+.p2-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line, #dce7e7);
+}
+
+.p2-toolbar > .ant-select { width: 115px; }
+
+.p2-markdown-input {
+  display: block;
+  width: 100%;
+  min-height: 390px;
+  padding: 20px;
+  resize: vertical;
+  border: 0;
+  outline-offset: -2px;
+  background: transparent;
+  color: inherit;
+  font: 14px/1.65 ui-monospace, 'Microsoft YaHei', monospace;
+}
+
+.p2-markdown-preview {
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+
+.p2-editor-body > .p2-markdown-preview { min-height: 390px; }
+
+.p2-markdown-preview h1,
+.p2-markdown-preview h2,
+.p2-markdown-preview h3 {
+  margin: .9em 0 .45em;
+}
+
+.p2-markdown-preview p,
+.p2-markdown-preview ul,
+.p2-markdown-preview ol {
+  margin: 0 0 .8em;
+}
+
+.p2-markdown-preview ul,
+.p2-markdown-preview ol {
+  padding-inline-start: 1.6em;
+}
+
+.p2-markdown-preview a,
+.p2-article-sources a,
+.p2-tool-list a,
+.p2-material a {
+  color: var(--teal-dark, #096962);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.p2-markdown-preview pre {
+  overflow: auto;
+  background: #f4f7f7;
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.p2-markdown-preview blockquote {
+  border-inline-start: 3px solid #9fc8bd;
+  margin-inline: 0;
+  padding-inline: 12px;
+}
+
+.p2-markdown-preview table {
+  display: block;
+  overflow: auto;
+  border-collapse: collapse;
+}
+
+.p2-markdown-preview th,
+.p2-markdown-preview td {
+  border: 1px solid #dce7e7;
+  padding: 5px 9px;
+}
+
+.p2-editor-footer {
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line, #dce7e7);
+}
+
+.p2-article-sources {
+  border-top: 1px solid var(--line, #dce7e7);
+  padding: 14px 18px;
+  overflow-wrap: anywhere;
+}
+
+.p2-article-sources ol { margin: 6px 0 0; padding-inline-start: 22px; }
+
+.p2-directory-tree {
+  max-height: 180px;
+  overflow: auto;
+  border: 1px solid #dce7e7;
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.p2-import-status {
+  padding: 12px;
+  background: #f3f8f6;
+  border-radius: 8px;
+  align-items: flex-start;
+}
+
+.p2-delete-list {
+  max-height: 190px;
+  margin: 0;
+  padding-inline-start: 20px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1250px) {
+  .p2-page { padding-inline: 20px; }
+  .p2-material-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

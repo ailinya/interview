@@ -25,7 +25,10 @@ IfMatch = Annotated[str | None, Header(alias="If-Match", min_length=1, max_lengt
 @router.post(
     "/material-organizations", status_code=202, response_model=OrganizationStatus,
     operation_id="createOrganization", dependencies=origin_required,
-    responses={429: {"description": "新建整理任务过于频繁，请稍后重试"}},
+    responses={
+        409: {"description": "幂等键冲突，或所选素材均已在上一次成功任务中整理"},
+        429: {"description": "新建整理任务过于频繁，请稍后重试"},
+    },
 )
 def create_organization(
     payload: OrganizationCreate, response: Response, db: Database, user: CurrentUser, key: IdempotencyKey

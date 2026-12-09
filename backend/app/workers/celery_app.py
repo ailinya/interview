@@ -28,4 +28,7 @@ def execute_job(job_id: str, attempt: int) -> None:
 
 @celery_app.task(name="zhiyu.recover_dispatches")
 def recover_job_dispatches() -> None:
+    from app.modules.interviews.audio import expire_unsubmitted_audio
+
     recover_dispatches()
+    expire_unsubmitted_audio()

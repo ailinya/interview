@@ -46,7 +46,7 @@ export type MaterialSummary = {
 export type Material = MaterialSummary & { bodyText: string }
 export type OrganizationInput = {
   materialIds: string[]
-  title: string
+  title?: string
   instructions?: string
   focus?: string
   outline?: string[]

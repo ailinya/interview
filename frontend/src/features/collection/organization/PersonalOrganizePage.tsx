@@ -13,11 +13,12 @@ import '../personal-collection.css'
 
 export type OrganizationView = { tab: 'generate' | 'articles'; articleId: string | null }
 
-export default function PersonalOrganizePage({ api, knowledge, documents, tasks, userId, selected,
+export default function PersonalOrganizePage({ api, knowledge, documents, tasks, userId, selected, materialTaskId,
   view, onView, onSelect, onCollect, onLibrary }: {
   api: CollectionApi; knowledge: KnowledgeApi; documents: DocumentApi; tasks: DocumentTasks; userId: string
-  selected: MaterialSelection; view: OrganizationView; onView: (next: OrganizationView) => void
-  onSelect: (ids: MaterialSelection) => void; onCollect: () => void; onLibrary: () => void
+  selected: MaterialSelection; materialTaskId: string | null; view: OrganizationView
+  onView: (next: OrganizationView) => void; onSelect: (ids: MaterialSelection, taskId: string | null) => void
+  onCollect: () => void; onLibrary: () => void
 }) {
   const [importing, setImporting] = useState<ArticleSummary | null>(null)
   const navigate = (tab: OrganizationView['tab']) => onView({ tab, articleId: null })
@@ -35,7 +36,7 @@ export default function PersonalOrganizePage({ api, knowledge, documents, tasks,
           data-testid="organization-articles">文章管理</Button>
       </div>
       {view.tab === 'generate' ? <OrganizationForm api={api} userId={userId} selected={selected} onSelect={onSelect}
-        onCollect={onCollect} onOpen={open} /> :
+        materialTaskId={materialTaskId} onCollect={onCollect} onOpen={open} /> :
         <ArticleManager api={api} onCreate={() => navigate('generate')} onOpen={open} onImport={setImporting} />}
     </>}
     {importing && <ArticleImportDialog key={importing.id} api={api} knowledge={knowledge} documents={documents}

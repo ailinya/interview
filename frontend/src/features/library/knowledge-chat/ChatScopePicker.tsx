@@ -29,9 +29,10 @@ export function scopeLabel(scope: KnowledgeScope) {
   return '整个知识库'
 }
 
-export function ChatScopePicker({ api, current, onChoose, onClose }: {
+export function ChatScopePicker({ api, current, purpose = 'chat', onChoose, onClose }: {
   api: KnowledgeApi
   current?: ScopeChoice
+  purpose?: 'chat' | 'questions'
   onChoose: (value: ScopeChoice) => void
   onClose: () => void
 }) {
@@ -40,7 +41,8 @@ export function ChatScopePicker({ api, current, onChoose, onClose }: {
   const node = tree.byId.get(selectedId)
   const failure = Object.entries(tree.branches).find(([, branch]) => branch.error)
   return (
-    <Modal open width={440} title="选择本轮知识范围" okText="使用此范围" cancelText="取消"
+    <Modal open width={440} title={purpose === 'questions' ? '选择出题资料' : '选择本轮知识范围'}
+      okText="使用此范围" cancelText="取消"
       onCancel={onClose} okButtonProps={{ disabled: !node }}
       onOk={() => { if (node) onChoose(getScopeChoice(node)) }}>
       {tree.libraries.loading && <div role="status"><Spin size="small" /> 加载知识库</div>}
@@ -53,7 +55,7 @@ export function ChatScopePicker({ api, current, onChoose, onClose }: {
         }}>重试</Button>} />}
       {!tree.libraries.loading && !tree.libraries.error && !tree.items.length && <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE} description="请先在知识库页面新建知识库" />}
-      <div className="chat-scope-tree" aria-label="可用于问答的知识范围">
+      <div className="chat-scope-tree" aria-label={purpose === 'questions' ? '出题资料范围' : '可用于问答的知识范围'}>
         <KnowledgeTree items={tree.items} selectedId={selectedId} expandedIds={tree.expandedIds}
           onSelect={(id) => {
             setSelectedId(id)

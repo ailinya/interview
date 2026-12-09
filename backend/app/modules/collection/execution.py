@@ -79,6 +79,7 @@ class CollectionExecution:
         self.job_id = task.job_id
         self.owner_id = task.owner_id
         self.input = task.input
+        self.excluded_url_keys = frozenset(task.job.payload.get("excludedUrlKeys", ()))
         self.agent_input = {
             key: bocha.redact_private_query_text(value) if key in {"keywords", "goal"} else value
             for key, value in self.input.items()
@@ -159,6 +160,8 @@ class CollectionExecution:
         except JobError:
             return None
         key = _url_key(normalized)
+        if key in self.excluded_url_keys:
+            return None
         row = db.scalar(select(CollectionCandidate).where(
             CollectionCandidate.task_id == self.task_id, CollectionCandidate.url_key == key,
         ))
@@ -218,7 +221,7 @@ class CollectionExecution:
             try:
                 with self.record("web_search") as call:
                     hits = bocha.web_search(query, include_metadata=True, timeout=min(20, self.time_left()))
-                    call.summary = f"搜索 {query}，返回 {len(hits)} 项候选"
+                    call.summary = f"搜索 {query}，博查返回 {len(hits)} 项结果"
                     call.persist = lambda db: self._save_search(db, key, query, hits)
             except JobError as exc:
                 failure = exc.failure
@@ -303,6 +306,8 @@ class CollectionExecution:
     def fetch_direct(self) -> list[str]:
         with self.sessions.begin() as db:
             candidate = self._add_candidate(db, {"url": self.input["url"]}, None)
+            if candidate is None:
+                return []
             candidate.selected = True
         result = self._fetch_candidate(candidate)
         return [str(candidate.id)] if "body_excerpt" in result else []

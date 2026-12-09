@@ -22,9 +22,9 @@ function taskLabel(task: CollectionTask) {
   return task.resultStatus === 'partial' ? '部分成功' : task.resultStatus === 'empty' ? '无匹配资料' : '采集完成'
 }
 
-export default function PersonalCollectorPage({ api, userId, selected, onSelect, onOrganize }: {
-  api: CollectionApi; userId: string; selected: MaterialSelection
-  onSelect: (ids: MaterialSelection) => void; onOrganize: () => void
+export default function PersonalCollectorPage({ api, userId, selected, materialTaskId, onSelect, onOrganize }: {
+  api: CollectionApi; userId: string; selected: MaterialSelection; materialTaskId: string | null
+  onSelect: (ids: MaterialSelection, taskId: string | null) => void; onOrganize: () => void
 }) {
   const taskKey = 'zhiyu.collection.task.' + userId
   const requestKey = 'zhiyu.collection.submission.' + userId
@@ -41,6 +41,12 @@ export default function PersonalCollectorPage({ api, userId, selected, onSelect,
   const job = useJob(taskId, api.collection)
   const task = job.value
   const active = task ? isActiveJob(task.status) : false
+  const selectionTaskId = tab === 'library' ? null : taskId
+  const currentSelection = materialTaskId === selectionTaskId ? selected : []
+
+  function selectMaterials(ids: MaterialSelection) {
+    onSelect(ids, selectionTaskId)
+  }
 
   function selectTask(id: string) {
     setTaskId(id)
@@ -48,7 +54,8 @@ export default function PersonalCollectorPage({ api, userId, selected, onSelect,
     setTab('results')
   }
 
-  async function run(scope: string, action: (key: string) => Promise<CollectionTask>) {
+  async function run(scope: string, action: (key: string) => Promise<CollectionTask>,
+    afterAccepted?: (task: CollectionTask) => void) {
     if (inFlight.current) return
     inFlight.current = true
     setBusy(true)
@@ -61,10 +68,12 @@ export default function PersonalCollectorPage({ api, userId, selected, onSelect,
     const submission = pending.current
     try {
       const next = await action(submission.key)
-      if (readSession<typeof submission | null>(requestKey, null)?.key === submission.key) {
+      const ownsSubmission = readSession<typeof submission | null>(requestKey, null)?.key === submission.key
+      if (ownsSubmission) {
         saveSession(taskKey, next.id)
         saveSession(requestKey, null)
       }
+      if (ownsSubmission || !signal?.aborted) afterAccepted?.(next)
       if (!signal?.aborted) {
         pending.current = null
         selectTask(next.id)
@@ -94,7 +103,7 @@ export default function PersonalCollectorPage({ api, userId, selected, onSelect,
     } else {
       body = type === 'goal' ? { inputType: 'goal', goal: input } : { inputType: 'keywords', keywords: input }
     }
-    void run(JSON.stringify(body), (key) => api.collect(body, key))
+    void run(JSON.stringify(body), (key) => api.collect(body, key), (next) => onSelect([], next.id))
   }
 
   return <main className="p2-page" data-testid="personal-collector">
@@ -116,22 +125,27 @@ export default function PersonalCollectorPage({ api, userId, selected, onSelect,
       <Button type={tab === 'library' ? 'primary' : 'default'} aria-pressed={tab === 'library'}
         onClick={() => setTab('library')}>已采集素材</Button>
       <span className="p2-spacer" />
-      <span className="p2-muted" aria-live="polite">已选 {selected.length} / 100 篇</span>
-      {!!selected.length && <Button type="link" onClick={() => onSelect([])}>清空选择</Button>}
-      <Button type="primary" disabled={!selected.length} onClick={onOrganize} data-testid="collection-organize">去整理</Button>
+      <span className="p2-muted" aria-live="polite">已选 {currentSelection.length} / 100 篇</span>
+      {!!currentSelection.length && <Button type="link" onClick={() => selectMaterials([])}>清空选择</Button>}
+      <Button type="primary" disabled={!currentSelection.length} onClick={onOrganize} data-testid="collection-organize">去整理</Button>
     </div>
     {tab === 'library' ? <section className="p2-panel" aria-label="已采集素材">
-      <MaterialBrowser api={api} selected={selected} onSelect={onSelect} />
+      <MaterialBrowser api={api} selected={currentSelection} onSelect={selectMaterials} />
     </section> : taskId ? <>
       <ListFeedback loading={!task} error={job.error} retry={() => job.refresh()} />
       {task && <CollectionDetails key={task.id} api={api} task={task} active={active} busy={busy}
-        selected={selected} onSelect={onSelect}
+        selected={currentSelection} onSelect={selectMaterials}
         onRetry={() => void run('retry:' + task.id, (key) => api.retryCollection(task.id, key))} />}
     </> : <section className="p2-panel">
       <ListFeedback empty="输入采集目标开始，或打开采集记录查看历史任务" />
     </section>}
     {history && <CollectionHistory api={api} activeId={taskId} onClose={() => setHistory(false)}
-      onChoose={(id) => { selectTask(id); job.refresh(); setHistory(false) }} />}
+      onChoose={(id) => {
+        if (materialTaskId !== id) onSelect([], id)
+        selectTask(id)
+        job.refresh()
+        setHistory(false)
+      }} />}
   </main>
 }
 

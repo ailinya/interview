@@ -12,7 +12,7 @@ type Problem = {
 }
 
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: object
   signal?: AbortSignal
   accessToken?: string
@@ -21,6 +21,7 @@ type RequestOptions = {
   ifMatch?: string
   onResponseHeaders?: (headers: Headers) => void
   onUploadProgress?: (percent: number) => void
+  responseType?: 'blob'
 }
 
 export type ApiRequest = <T>(path: string, options?: RequestOptions) => Promise<T>
@@ -93,7 +94,7 @@ function upload(path: string, headers: Headers, body: FormData, signal: AbortSig
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, signal, accessToken, expectedUserId, idempotencyKey,
-    ifMatch, onResponseHeaders, onUploadProgress } = options
+    ifMatch, onResponseHeaders, onUploadProgress, responseType } = options
   const headers = new Headers({ Accept: 'application/json, application/problem+json' })
   const form = body instanceof FormData ? body : undefined
   if (body !== undefined && !form) headers.set('Content-Type', 'application/json')
@@ -122,6 +123,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   onResponseHeaders?.(response.headers)
+  if (responseType === 'blob') return await response.blob() as T
   return response.status === 204 ? undefined as T : await response.json()
 }
 

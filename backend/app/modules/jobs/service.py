@@ -13,8 +13,9 @@ from app.modules.jobs.models import Job, JobDispatch
 logger = logging.getLogger(__name__)
 ACTIVE_STATES = ("pending", "running")
 REPUBLISH_AFTER = timedelta(minutes=5)
-CLEANUP_RETRY_AFTER = timedelta(seconds=30)
-CLEANUP_ATTEMPTS = 5
+BACKGROUND_RETRY_AFTER = timedelta(seconds=30)
+BACKGROUND_ATTEMPTS = 5
+BACKGROUND_RETRY_KINDS = ("document_cleanup", "interview_advance")
 
 
 class JobError(Exception):
@@ -100,9 +101,9 @@ def recover_dispatches(limit: int = 100) -> int:
 
 def _ready_for_delivery():
     return or_(
-        Job.kind != "document_cleanup",
+        Job.kind.not_in(BACKGROUND_RETRY_KINDS),
         Job.attempt == 1,
-        Job.updated_at < datetime.now(timezone.utc) - CLEANUP_RETRY_AFTER,
+        Job.updated_at < datetime.now(timezone.utc) - BACKGROUND_RETRY_AFTER,
     )
 
 
@@ -140,14 +141,26 @@ def _run_locked(engine, job_id: UUID, attempt: int, handler) -> None:
         logger.error("Job failed job_id=%s kind=%s error=%s", job_id, kind, type(exc).__name__)
         failure = {"code": "JOB_ERROR", "message": "后台任务执行失败", "retryable": True}
 
+    if failure and kind == "interview_transcription":
+        from app.workers.transcription import finalize_transcription_failure
+
+        # Keep the job recoverable if the database still cannot save both terminal states.
+        if finalize_transcription_failure(job_id, attempt, failure):
+            return
+    if failure and kind == "interview_evaluation":
+        from app.workers.evaluation import finalize_evaluation_failure
+
+        if finalize_evaluation_failure(job_id, attempt, failure):
+            return
+
     with Session(engine) as db, db.begin():
         job = db.get(Job, job_id, with_for_update=True)
         if job is None or job.attempt != attempt or job.status != "running":
             return
-        if failure and failure["retryable"] and kind == "document_cleanup" and attempt < CLEANUP_ATTEMPTS:
+        if failure and failure["retryable"] and kind in BACKGROUND_RETRY_KINDS and attempt < BACKGROUND_ATTEMPTS:
             requeue(db, job)
-            logger.warning("Job scheduled for cleanup retry job_id=%s attempt=%s code=%s",
-                           job_id, job.attempt, failure["code"])
+            logger.warning("Background job scheduled for retry job_id=%s kind=%s attempt=%s code=%s",
+                           job_id, kind, job.attempt, failure["code"])
             return
         job.status = "failed" if failure else "succeeded"
         job.failure = failure
@@ -175,4 +188,20 @@ def _handler_for(kind: str):
         from app.workers.organization import process_organization_job
 
         return process_organization_job
+    if kind == "question_generation":
+        from app.workers.question_generation import process_question_generation_job
+
+        return process_question_generation_job
+    if kind == "interview_advance":
+        from app.workers.interviews import process_interview_advance_job
+
+        return process_interview_advance_job
+    if kind == "interview_transcription":
+        from app.workers.transcription import process_transcription_job
+
+        return process_transcription_job
+    if kind == "interview_evaluation":
+        from app.workers.evaluation import process_evaluation_job
+
+        return process_evaluation_job
     raise JobError("UNKNOWN_JOB_KIND", "任务类型不受支持", retryable=False)

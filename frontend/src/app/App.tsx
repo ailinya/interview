@@ -14,6 +14,9 @@ import { useDocumentTasks } from '../features/library/knowledge-base/useDocument
 import type { ScopeChoice } from '../features/library/knowledge-chat/ChatScopePicker'
 import { createKnowledgeApi } from '../features/library/knowledge-base/knowledgeApi'
 import { createCollectionApi } from '../features/collection/collectionApi'
+import { createQuestionApi } from '../features/interview/questionApi'
+import { createInterviewApi, type InterviewCreate } from '../features/interview/interviewApi'
+import { readSession } from '../features/collection/collectionHooks'
 import type { OrganizationView } from '../features/collection/organization/PersonalOrganizePage'
 
 const CollectorPage = lazy(() => import('../features/collection/collector/CollectorPage'))
@@ -24,7 +27,10 @@ const PersonalOrganizePage = lazy(() => import('../features/collection/organizat
 const QaPage = lazy(() => import('../features/library/knowledge-chat/QaPage'))
 const PersonalQaPage = lazy(() => import('../features/library/knowledge-chat/PersonalQaPage'))
 const QuestionsPage = lazy(() => import('../features/interview/question-generation/QuestionsPage'))
+const PersonalQuestionsPage = lazy(() => import('../features/interview/question-generation/PersonalQuestionsPage'))
+const PersonalInterviewSession = lazy(() => import('../features/interview/session/PersonalInterviewSession'))
 const RecordsPage = lazy(() => import('../features/interview/records/RecordsPage'))
+const PersonalRecordsPage = lazy(() => import('../features/interview/records/PersonalRecordsPage'))
 
 function DemoWorkspace({ onExit }: { onExit: () => void }) {
   const [module, setModule] = useState<ModuleKey>('library')
@@ -74,25 +80,39 @@ function DemoWorkspace({ onExit }: { onExit: () => void }) {
   )
 }
 
-type AccountPage = 'knowledge' | 'qa' | 'collector' | 'organize'
+type AccountPage = 'knowledge' | 'qa' | 'collector' | 'organize' | 'questions' | 'records'
 type WorkspaceState = {
   page: AccountPage
   sessionId: string | null
+  activeInterviewId: string | null
+  interviewReportOpen: boolean
   materials: string[]
+  materialTaskId: string | null
   organization: OrganizationView
 }
 const defaultOrganization: OrganizationView = { tab: 'generate', articleId: null }
 
-function readWorkspace(storageKey: string): WorkspaceState {
-  const initial: WorkspaceState = { page: 'knowledge', sessionId: null, materials: [], organization: defaultOrganization }
+function readWorkspace(storageKey: string, userId: string): WorkspaceState {
+  const collectionTaskId = readSession<unknown>('zhiyu.collection.task.' + userId, null)
+  const initial: WorkspaceState = {
+    page: 'knowledge', sessionId: null, activeInterviewId: null, interviewReportOpen: false, materials: [],
+    materialTaskId: typeof collectionTaskId === 'string' ? collectionTaskId : null,
+    organization: defaultOrganization,
+  }
   try {
     const stored = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null')
-    if (stored?.page === 'qa' || stored?.page === 'knowledge' || stored?.page === 'collector' || stored?.page === 'organize') {
+    if (stored?.page === 'qa' || stored?.page === 'knowledge' || stored?.page === 'collector' || stored?.page === 'organize' ||
+        stored?.page === 'questions' || stored?.page === 'records') {
       initial.page = stored.page
     }
     if (typeof stored?.sessionId === 'string') initial.sessionId = stored.sessionId
-    if (Array.isArray(stored?.materials)) {
-      initial.materials = [...new Set(stored.materials.filter((id: unknown): id is string => typeof id === 'string') as string[])].slice(0, 100)
+    if (typeof stored?.activeInterviewId === 'string') initial.activeInterviewId = stored.activeInterviewId
+    if (stored?.interviewReportOpen === true) initial.interviewReportOpen = true
+    if (stored?.materialTaskId === null || typeof stored?.materialTaskId === 'string') {
+      initial.materialTaskId = stored.materialTaskId
+      if (Array.isArray(stored.materials)) {
+        initial.materials = [...new Set(stored.materials.filter((id: unknown): id is string => typeof id === 'string') as string[])].slice(0, 100)
+      }
     }
     if (stored?.organization?.tab === 'articles') initial.organization = {
       tab: 'articles',
@@ -106,13 +126,17 @@ function AccountWorkspace({ user, request, logout, signingOut }: {
   user: User; request: ApiRequest; logout: () => Promise<void>; signingOut: boolean
 }) {
   const storageKey = `zhiyu.workspace.${user.id}`
-  const [workspace, setWorkspace] = useState(() => readWorkspace(storageKey))
+  const [workspace, setWorkspace] = useState(() => readWorkspace(storageKey, user.id))
   const [initialScope, setInitialScope] = useState<ScopeChoice>()
   const documents = useMemo(() => createDocumentApi(request), [request])
   const knowledge = useMemo(() => createKnowledgeApi(request), [request])
   const collection = useMemo(() => createCollectionApi(request), [request])
+  const questions = useMemo(() => createQuestionApi(request), [request])
+  const interviews = useMemo(() => createInterviewApi(request), [request])
   const tasks = useDocumentTasks(documents)
-  const module = workspace.page === 'collector' || workspace.page === 'organize' ? 'collect' : 'library'
+  const onInterviewPage = workspace.page === 'questions' || workspace.page === 'records'
+  const module = onInterviewPage ? 'interview'
+    : workspace.page === 'collector' || workspace.page === 'organize' ? 'collect' : 'library'
 
   useEffect(() => {
     try {
@@ -121,11 +145,22 @@ function AccountWorkspace({ user, request, logout, signingOut }: {
   }, [storageKey, workspace])
 
   function show(page: AccountPage) {
-    setWorkspace((current) => ({ ...current, page }))
+    setWorkspace((current) => {
+      if (page === current.page) return current
+      if (page === 'questions' || page === 'records') {
+        return { ...current, page, activeInterviewId: null, interviewReportOpen: false }
+      }
+      return { ...current, page }
+    })
   }
 
-  function chooseMaterials(materials: string[]) {
-    setWorkspace((current) => ({ ...current, materials }))
+  function chooseMaterials(materials: string[], materialTaskId: string | null) {
+    setWorkspace((current) => ({ ...current, materials, materialTaskId }))
+  }
+
+  async function startInterview(input: InterviewCreate, idempotencyKey: string) {
+    const interview = await interviews.start(input, idempotencyKey)
+    setWorkspace((current) => ({ ...current, activeInterviewId: interview.id, interviewReportOpen: false }))
   }
 
   return (
@@ -134,10 +169,9 @@ function AccountWorkspace({ user, request, logout, signingOut }: {
       onModuleChange={(next) => {
         if (next === 'collect' && module !== 'collect') show('collector')
         if (next === 'library' && module !== 'library') show('knowledge')
+        if (next === 'interview' && module !== 'interview') show('questions')
       }}
-      onPageChange={(page) => {
-        if (page === 'knowledge' || page === 'qa' || page === 'collector' || page === 'organize') show(page)
-      }}
+      onPageChange={show}
       documentTasks={<DocumentTaskPopover tasks={tasks} />}>
       <Suspense fallback={<Spin className="page-loading" aria-label="页面加载中" />}>
         {workspace.page === 'qa' &&
@@ -156,12 +190,25 @@ function AccountWorkspace({ user, request, logout, signingOut }: {
             }} />
         }
         {workspace.page === 'collector' && <PersonalCollectorPage api={collection} userId={user.id}
-          selected={workspace.materials} onSelect={chooseMaterials}
+          selected={workspace.materials} materialTaskId={workspace.materialTaskId} onSelect={chooseMaterials}
           onOrganize={() => setWorkspace((current) => ({ ...current, page: 'organize', organization: defaultOrganization }))} />}
         {workspace.page === 'organize' && <PersonalOrganizePage api={collection} knowledge={knowledge}
           documents={documents} tasks={tasks} userId={user.id} selected={workspace.materials}
+          materialTaskId={workspace.materialTaskId}
           view={workspace.organization} onView={(organization) => setWorkspace((current) => ({ ...current, organization }))}
           onSelect={chooseMaterials} onCollect={() => show('collector')} onLibrary={() => show('knowledge')} />}
+        {onInterviewPage && workspace.activeInterviewId && <PersonalInterviewSession key={workspace.activeInterviewId}
+          api={interviews} interviewId={workspace.activeInterviewId} userId={user.id}
+          initialReport={workspace.interviewReportOpen} exitLabel={workspace.page === 'records' ? '返回整理' : '返回出题'}
+          onExit={() => setWorkspace((current) => ({ ...current, activeInterviewId: null, interviewReportOpen: false }))} />}
+        {workspace.page === 'questions' && !workspace.activeInterviewId &&
+          <PersonalQuestionsPage api={questions} knowledge={knowledge} documents={documents}
+            userId={user.id} onStartInterview={startInterview} />}
+        {workspace.page === 'records' && !workspace.activeInterviewId &&
+          <PersonalRecordsPage questions={questions} interviews={interviews} userId={user.id} onStart={startInterview}
+            onOpen={(id, report = false) => setWorkspace((current) => ({
+              ...current, activeInterviewId: id, interviewReportOpen: report,
+            }))} />}
       </Suspense>
     </WorkspaceLayout>
   )

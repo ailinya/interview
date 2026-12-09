@@ -37,6 +37,8 @@ class Settings(BaseSettings):
         "https://dashscope.aliyuncs.com/compatible-mode/v1"
     )
     qwen_chat_model: str = "qwen-plus"
+    dashscope_asr_ws_url: str = "wss://dashscope.aliyuncs.com/api-ws/v1/inference"
+    dashscope_asr_model: str = "fun-asr-realtime"
     qwen_video_model: str = "qwen3.8-omni-flash"
     video_max_seconds: int = Field(default=3600, ge=2, le=7200)
     embedding_model: str = "text-embedding-v4"

@@ -8,27 +8,40 @@ import type { CollectionApi, Material, MaterialSummary } from './collectionApi'
 
 export type MaterialSelection = string[]
 
-export function MaterialBrowser({ api, selected, onSelect, compact = false }: {
+export function MaterialBrowser({ api, selected, onSelect, compact = false, collectionTaskId = null }: {
   api: CollectionApi; selected: MaterialSelection; onSelect: (ids: MaterialSelection) => void; compact?: boolean
+  collectionTaskId?: string | null
 }) {
   const [query, setQuery] = useState('')
   const [favorite, setFavorite] = useState(false)
+  const libraryQuery = collectionTaskId ? '' : query
+  const libraryFavorite = !collectionTaskId && favorite
   const load = useCallback((cursor: string | null, signal: AbortSignal) =>
-    api.materials(query, favorite, cursor, signal), [api, favorite, query])
+    collectionTaskId
+      ? api.candidates(collectionTaskId, cursor, signal)
+      : api.materials(libraryQuery, libraryFavorite, cursor, signal),
+    [api, collectionTaskId, libraryFavorite, libraryQuery])
   const list = usePagedList(load)
+  const normalizedQuery = query.trim().toLowerCase()
+  const items = collectionTaskId
+    ? list.items.filter((item) =>
+      (!favorite || item.favorite) && item.title.toLowerCase().includes(normalizedQuery))
+    : list.items
+  const searchLabel = collectionTaskId ? '搜索本次采集素材' : '搜索已采集素材'
+  const emptyMessage = collectionTaskId ? '本次采集暂无可用素材' : '暂无素材，请先采集文章'
 
   return <div className="p2-stack">
     <div className="p2-actions">
-      <Input.Search placeholder="搜索已采集素材" aria-label="搜索已采集素材" allowClear maxLength={200}
+      <Input.Search placeholder={searchLabel} aria-label={searchLabel} allowClear maxLength={200}
         onSearch={setQuery} className="p2-search" />
       <Checkbox checked={favorite} onChange={(event) => setFavorite(event.target.checked)}>仅看收藏</Checkbox>
     </div>
-    <MaterialResults api={api} items={list.items} selected={selected} onSelect={onSelect}
+    <MaterialResults api={api} items={items} selected={selected} onSelect={onSelect}
       onUpdate={(item) => list.update((items) => items.flatMap((old) =>
-        old.id === item.id ? favorite && !item.favorite ? [] : [item] : [old]))}
+        old.id === item.id ? libraryFavorite && !item.favorite ? [] : [item] : [old]))}
       compact={compact} />
     <ListFeedback error={list.error} loading={list.loading} retry={list.cursor ? list.more : list.reload}
-      empty={list.items.length === 0 ? query || favorite ? '没有匹配的素材' : '暂无素材，请先采集文章' : undefined} />
+      empty={items.length === 0 ? query || favorite ? '没有匹配的素材' : emptyMessage : undefined} />
     {list.cursor && <Button onClick={list.more} loading={list.loading}>加载更多素材</Button>}
   </div>
 }

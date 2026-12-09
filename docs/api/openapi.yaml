@@ -1622,6 +1622,7 @@ paths:
         - "文章整理"
       summary: "提交 Markdown 整理任务"
       operationId: createOrganization
+      description: "从所选素材中排除当前账号上一次成功整理任务已使用的素材。"
       x-phase: P2
       parameters:
         - $ref: "#/components/parameters/Idempotency"
@@ -1648,7 +1649,24 @@ paths:
         "404":
           $ref: "#/components/responses/404_RELATED_RESOURCE_NOT_FOUND"
         "409":
-          $ref: "#/components/responses/409_IDEMPOTENCY_CONFLICT"
+          description: "幂等键冲突，或所选素材均已在上一次成功任务中整理"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                idempotencyConflict:
+                  value:
+                    type: "urn:zhiyu:problem:idempotency-conflict"
+                    title: "相同幂等键对应不同请求"
+                    status: 409
+                    code: "IDEMPOTENCY_CONFLICT"
+                noNewMaterials:
+                  value:
+                    type: "urn:zhiyu:problem:organization-no-new-materials"
+                    title: "所选素材上一次已整理，请选择其他素材"
+                    status: 409
+                    code: "ORGANIZATION_NO_NEW_MATERIALS"
         "422":
           $ref: "#/components/responses/422_VALIDATION_FAILED"
         "429":
@@ -4302,7 +4320,10 @@ components:
           maxItems: 100
           uniqueItems: true
         title:
-          $ref: "#/components/schemas/Name"
+          description: 已填写时使用指定标题。省略或传 null 时，由模型根据所选素材生成。
+          anyOf:
+            - $ref: "#/components/schemas/Name"
+            - type: "null"
         instructions:
           type: string
           maxLength: 4000
@@ -4318,7 +4339,6 @@ components:
           maxItems: 50
       required:
         - materialIds
-        - title
     OrganizationTask:
       type: object
       additionalProperties: false
@@ -5897,7 +5917,7 @@ components:
                 status: 409
                 code: INVALID_STATE
     "409_INVALID_STATE_COMBINED_uploadAnswerAudio":
-      description: "相同幂等键对应不同请求。资源当前状态不支持此操作"
+      description: "相同幂等键对应不同请求。资源当前状态不支持此操作。未提交的录音已过期。"
       content:
         "application/problem+json":
           schema:
@@ -5915,6 +5935,12 @@ components:
                 title: "资源当前状态不支持此操作"
                 status: 409
                 code: INVALID_STATE
+            AUDIO_UPLOAD_EXPIRED:
+              value:
+                type: "urn:zhiyu:problem:audio-upload-expired"
+                title: "录音上传已过期，请重新上传"
+                status: 409
+                code: AUDIO_UPLOAD_EXPIRED
     "404_RELATED_RESOURCE_NOT_FOUND_COMBINED_submitInterviewAnswer":
       description: "资源不存在或当前账号不可见。关联资源不存在或当前账号不可见"
       content:

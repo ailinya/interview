@@ -1,0 +1,65 @@
+.personal-interview-question,
+.personal-interview-answer {
+  display: grid;
+  gap: 12px;
+}
+
+.personal-interview-question h2,
+.personal-interview-saved p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.personal-interview-answer > button {
+  justify-self: end;
+}
+
+.personal-interview-saved {
+  display: grid;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 12px;
+  background: #eff8f4;
+}
+
+.personal-interview-navigation {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.personal-interview-answer .answer-mode {
+  justify-self: start;
+}
+
+.personal-interview-recorder,
+.personal-interview-playback {
+  display: grid;
+  gap: 8px;
+}
+
+.personal-interview-recorder p {
+  margin: 0;
+}
+
+.personal-interview-playback audio {
+  width: min(420px, 100%);
+}
+
+.interview-score-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.interview-score-breakdown div {
+  display: flex;
+  gap: 6px;
+}
+
+.interview-score-breakdown dd {
+  margin: 0;
+  font-weight: 600;
+}

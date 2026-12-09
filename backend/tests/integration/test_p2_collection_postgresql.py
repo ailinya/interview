@@ -125,8 +125,14 @@ async def test_url_checkpoint_restores_pending_screen_and_keeps_owner_scope(coll
                                   headers={"Idempotency-Key": "collection-url-second"})
         second_id = second.json()["id"]
         run_job(_lookup_job(collection_db, second_id), 1, process_collection_job)
-        association = (await owner.get(f"collection-tasks/{second_id}/materials")).json()["items"]
-        assert len(association) == 1 and association[0]["id"] == material["id"] and association[0]["favorite"]
+        result = (await owner.get(f"collection-tasks/{second_id}")).json()
+        assert (result["status"], result["resultStatus"], result["materialCount"]) == ("succeeded", "empty", 0)
+        assert (await owner.get(f"collection-tasks/{second_id}/materials")).json()["items"] == []
+        assert (await owner.get(f"collection-tasks/{second_id}/tool-calls")).json()["items"] == []
+        assert fetches == [payload["url"]]
+        assert len(screenings) == 2
+        assert (await owner.get(material_path)).json()["items"][0]["id"] == material["id"]
+        assert (await owner.get(detail_path)).json()["favorite"] is True
 
 
 class _Planner:
@@ -158,6 +164,52 @@ class _Planner:
     @staticmethod
     def call(name, args):
         return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": f"call-{name}"}])
+
+
+@pytest.mark.anyio
+async def test_collection_search_skips_previous_task_materials(collection_db, monkeypatch):
+    old_url = "https://example.com/old"
+    reused_url = "https://example.com/earlier"
+    fresh_url = "https://example.com/fresh"
+    fetches = []
+
+    def fetch(url, timeout, record, save):
+        fetches.append(url)
+        return _record_page(url, record, save, url)
+
+    def search(query, **_):
+        urls = [old_url, reused_url] if query == "事务隔离与快照" else [fresh_url]
+        return [{"url": url, "title": url, "excerpt": "事务候选"} for url in urls]
+
+    monkeypatch.setattr(web, "fetch_page", fetch)
+    monkeypatch.setattr(bocha, "web_search", search)
+    monkeypatch.setattr(qwen, "chat_model", lambda **_: _Planner())
+    monkeypatch.setattr(qwen, "structured_response", lambda *_args, **_kwargs: Screening(
+        accepted=True, reason="有正文", summary="事务隔离说明", tags=["事务"],
+    ))
+
+    async with browser() as owner:
+        assert (await register(owner, "collect_previous")).status_code == 201
+        assert (await login(owner, "collect_previous")).status_code == 200
+        task_paths = []
+        for key, payload in [
+            ("earlier", {"inputType": "url", "url": reused_url}),
+            ("previous", {"inputType": "url", "url": old_url}),
+            ("current", {"inputType": "keywords", "keywords": "事务隔离"}),
+        ]:
+            response = await owner.post("collection-tasks", json=payload, headers={"Idempotency-Key": key})
+            assert response.status_code == 202
+            task_id = response.json()["id"]
+            run_job(_lookup_job(collection_db, task_id), 1, process_collection_job)
+            task_paths.append(f"collection-tasks/{task_id}")
+
+        assert fetches == [reused_url, old_url, reused_url, fresh_url]
+        previous = (await owner.get(f"{task_paths[1]}/materials")).json()["items"]
+        current = (await owner.get(f"{task_paths[2]}/materials")).json()["items"]
+        assert [item["sourceUrl"] for item in previous] == [old_url]
+        assert {item["sourceUrl"] for item in current} == {reused_url, fresh_url}
+        library = (await owner.get("collected-materials")).json()["items"]
+        assert {item["sourceUrl"] for item in library} == {old_url, reused_url, fresh_url}
 
 
 @pytest.mark.anyio

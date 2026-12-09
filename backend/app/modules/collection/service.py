@@ -82,10 +82,22 @@ def create_task(db: Session, owner_id: UUID, body: CollectionCreate, key: str) -
     ))
     if recent >= 15:
         raise Problem(429, "RATE_LIMITED", "新建采集任务过于频繁，请稍后重试")
+    previous_task_id = select(CollectionTask.id).where(
+        CollectionTask.owner_id == owner_id,
+    ).order_by(CollectionTask.created_at.desc(), CollectionTask.id.desc()).limit(1).scalar_subquery()
+    excluded_url_keys = list(db.scalars(
+        select(CollectedMaterial.url_key).join(
+            CollectionTaskMaterial, CollectionTaskMaterial.material_id == CollectedMaterial.id,
+        ).where(
+            CollectionTaskMaterial.task_id == previous_task_id,
+            CollectionTaskMaterial.owner_id == owner_id,
+            CollectedMaterial.owner_id == owner_id,
+        ).order_by(CollectedMaterial.url_key)
+    ))
     task_id = uuid4()
     job = enqueue(
         db, owner_id=owner_id, kind=JOB_KIND, stage="queued",
-        payload={"taskId": str(task_id)}, result_ref=str(task_id),
+        payload={"taskId": str(task_id), "excludedUrlKeys": excluded_url_keys}, result_ref=str(task_id),
     )
     task = CollectionTask(id=task_id, owner_id=owner_id, job=job, input=payload)
     db.add(task)

@@ -10,9 +10,9 @@ import { MaterialBrowser, type MaterialSelection } from '../MaterialBrowser'
 const emptyForm = { title: '', instructions: '', focus: '', outline: '' }
 type OrganizationFormFields = typeof emptyForm
 
-export function OrganizationForm({ api, userId, selected, onSelect, onCollect, onOpen }: {
-  api: CollectionApi; userId: string; selected: MaterialSelection
-  onSelect: (ids: MaterialSelection) => void; onCollect: () => void; onOpen: (id: string) => void
+export function OrganizationForm({ api, userId, selected, materialTaskId, onSelect, onCollect, onOpen }: {
+  api: CollectionApi; userId: string; selected: MaterialSelection; materialTaskId: string | null
+  onSelect: (ids: MaterialSelection, taskId: string | null) => void; onCollect: () => void; onOpen: (id: string) => void
 }) {
   const formKey = 'zhiyu.organization.form.' + userId
   const taskKey = 'zhiyu.organization.task.' + userId
@@ -67,13 +67,14 @@ export function OrganizationForm({ api, userId, selected, onSelect, onCollect, o
     event.preventDefault()
     const title = fields.title.trim()
     const outline = fields.outline.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
-    if (!title || !selected.length) { setError('请填写标题并选择至少一篇素材'); return }
+    if (!selected.length) { setError('请选择至少一篇素材'); return }
     if (outline.length > 50 || outline.some((item) => [...item].length > 500)) {
       setError('输出结构最多 50 项，每项最多 500 字')
       return
     }
     const body: OrganizationInput = {
-      materialIds: selected, title,
+      materialIds: selected,
+      ...(title ? { title } : {}),
       ...(fields.instructions.trim() ? { instructions: fields.instructions.trim() } : {}),
       ...(fields.focus.trim() ? { focus: fields.focus.trim() } : {}),
       ...(outline.length ? { outline } : {}),
@@ -84,19 +85,23 @@ export function OrganizationForm({ api, userId, selected, onSelect, onCollect, o
   return <div className="p2-organize-grid" data-testid="organization-form">
     <section className="p2-panel p2-stack" aria-label="选择整理素材">
       <div className="p2-actions">
-        <h2>选择素材</h2><span className="p2-spacer" />
+        <h2>{materialTaskId ? '本次采集素材' : '选择素材'}</h2><span className="p2-spacer" />
         <span className="p2-muted" aria-live="polite">已选 {selected.length} / 100 篇</span>
-        {!!selected.length && <Button type="link" size="small" onClick={() => onSelect([])}>清空选择</Button>}
+        {!!selected.length && <Button type="link" size="small" onClick={() => onSelect([], materialTaskId)}>清空选择</Button>}
       </div>
-      <Button size="small" onClick={onCollect}>返回采集</Button>
-      <MaterialBrowser api={api} selected={selected} onSelect={onSelect} compact />
+      <div className="p2-actions">
+        <Button size="small" onClick={onCollect}>返回采集</Button>
+        {materialTaskId && <Button size="small" onClick={() => onSelect([], null)}>从已采集素材中选择</Button>}
+      </div>
+      <MaterialBrowser key={materialTaskId ?? 'library'} api={api} selected={selected} collectionTaskId={materialTaskId}
+        onSelect={(ids) => onSelect(ids, materialTaskId)} compact />
     </section>
     <div className="p2-stack">
       <form className="p2-panel p2-stack" onSubmit={submit}>
         <h2>整理配置</h2>
-        <label htmlFor="organization-title">文档标题</label>
+        <label htmlFor="organization-title">文档标题（选填）</label>
         <Input id="organization-title" value={fields.title} onChange={(event) => change('title', event.target.value)}
-          placeholder="例如 PostgreSQL 事务隔离笔记" maxLength={120} required />
+          placeholder="留空由 AI 生成标题" maxLength={120} />
         <label htmlFor="organization-instructions">整理要求</label>
         <Input.TextArea id="organization-instructions" value={fields.instructions}
           onChange={(event) => change('instructions', event.target.value)} maxLength={4000} rows={3}

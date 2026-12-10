@@ -1,9 +1,46 @@
 import json
+from uuid import uuid4
 
 import pytest
+from pydantic import ValidationError
 
 from app.main import app
 from app.modules.question_generation import workflow
+from app.modules.question_generation.schemas import QuestionGenerationCreate
+
+
+def test_new_generation_requires_position_candidate_and_knowledge_scope():
+    payload = {"count": 1, "difficulty": "medium", "source": {"type": "topic", "topic": "数据库"}}
+    with pytest.raises(ValidationError):
+        QuestionGenerationCreate.model_validate(payload)
+    payload.update(positionId=str(uuid4()), candidateId=str(uuid4()),
+                   source={"type": "document", "documentId": str(uuid4())})
+    assert QuestionGenerationCreate.model_validate(payload).model_dump(mode="json", by_alias=True)["candidateId"] == payload["candidateId"]
+    with pytest.raises(ValidationError):
+        QuestionGenerationCreate.model_validate({**payload, "source": {"type": "topic", "topic": "数据库"}})
+
+
+def test_directed_prompt_uses_three_sources_without_internal_ids(monkeypatch):
+    def respond(_schema, messages, **_):
+        prompt, payload = messages[0][1], json.loads(messages[1][1])
+        assert "岗位" in prompt and "简历" in prompt and "评分标准" in prompt
+        assert payload["position"] == {"name": "后端工程师", "requirements": "掌握事务", "responsibilities": "维护订单"}
+        assert payload["resume"] == "在订单项目中实现事务回滚"
+        assert payload["evidence"][0]["excerpt"] == "事务提供原子性。"
+        assert payload["configuration"] == {"difficulty": "medium", "focus": "故障恢复", "count": 1}
+        return {"questions": [{
+            "prompt": "订单事务回滚后如何恢复？", "questionType": "场景题", "knowledgePoints": ["事务"],
+            "referenceAnswer": "说明原子性。", "gradingCriteria": [{"name": "完整性", "description": "说明回滚边界"}],
+            "citationNumbers": [1],
+        }]}
+
+    monkeypatch.setattr(workflow.qwen, "structured_response", respond)
+    context = {"position": {"name": "后端工程师", "requirements": "掌握事务", "responsibilities": "维护订单"},
+               "resume": "在订单项目中实现事务回滚"}
+    configuration = {"positionId": str(uuid4()), "candidateId": str(uuid4()), "count": 1,
+                     "difficulty": "medium", "focus": "故障恢复", "source": {"type": "document"}}
+    evidence = [{"title": "数据库", "excerpt": "事务提供原子性。"}]
+    assert workflow._draft_batch(configuration, evidence, [], 1, None, context=context)[0]["citationNumbers"] == [1]
 
 
 @pytest.mark.parametrize(("method", "path", "operation"), [

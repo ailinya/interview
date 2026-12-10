@@ -1,6 +1,6 @@
-import { App as AntApp, Spin } from 'antd'
+import { App as AntApp, Button, Spin } from 'antd'
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
-import { modules, type ModuleKey, type PageKey } from './workspace/navigation'
+import { modules, restoreWorkspacePage, type ModuleKey, type PageKey } from './workspace/navigation'
 import { WorkspaceLayout } from './workspace/WorkspaceLayout'
 import { KnowledgePage } from '../features/library/knowledge-base/KnowledgePage'
 import { PersonalKnowledgePage } from '../features/library/knowledge-base/PersonalKnowledgePage'
@@ -16,6 +16,7 @@ import { createKnowledgeApi } from '../features/library/knowledge-base/knowledge
 import { createCollectionApi } from '../features/collection/collectionApi'
 import { createQuestionApi } from '../features/interview/questionApi'
 import { createInterviewApi, type InterviewCreate } from '../features/interview/interviewApi'
+import { createRecruitmentApi } from '../features/interview/recruitment/recruitmentApi'
 import { readSession } from '../features/collection/collectionHooks'
 import type { OrganizationView } from '../features/collection/organization/PersonalOrganizePage'
 
@@ -27,10 +28,12 @@ const PersonalOrganizePage = lazy(() => import('../features/collection/organizat
 const QaPage = lazy(() => import('../features/library/knowledge-chat/QaPage'))
 const PersonalQaPage = lazy(() => import('../features/library/knowledge-chat/PersonalQaPage'))
 const QuestionsPage = lazy(() => import('../features/interview/question-generation/QuestionsPage'))
-const PersonalQuestionsPage = lazy(() => import('../features/interview/question-generation/PersonalQuestionsPage'))
+const InterviewQuestionsPage = lazy(() => import('../features/interview/question-generation/InterviewQuestionsPage'))
 const PersonalInterviewSession = lazy(() => import('../features/interview/session/PersonalInterviewSession'))
 const RecordsPage = lazy(() => import('../features/interview/records/RecordsPage'))
-const PersonalRecordsPage = lazy(() => import('../features/interview/records/PersonalRecordsPage'))
+const InterviewReportsPage = lazy(() => import('../features/interview/records/PersonalRecordsPage'))
+const PositionsPage = lazy(() => import('../features/interview/recruitment/PositionsPage'))
+const CandidatesPage = lazy(() => import('../features/interview/recruitment/CandidatesPage'))
 
 function DemoWorkspace({ onExit }: { onExit: () => void }) {
   const [module, setModule] = useState<ModuleKey>('library')
@@ -45,7 +48,7 @@ function DemoWorkspace({ onExit }: { onExit: () => void }) {
   function switchModule(nextModule: ModuleKey) {
     const next = modules.find((item) => item.key === nextModule) ?? modules[0]
     setModule(next.key)
-    navigate(next.pages[0].key)
+    navigate(next.key === 'interview' ? 'questions' : next.pages[0].key)
   }
 
   return (
@@ -70,9 +73,13 @@ function DemoWorkspace({ onExit }: { onExit: () => void }) {
             {page === 'questions' && (
               <QuestionsPage onStart={() => setInterviewOpen(true)} />
             )}
-            {page === 'records' && (
+            {page === 'reports' && (
               <RecordsPage onStart={() => setInterviewOpen(true)} />
             )}
+            {(page === 'positions' || page === 'candidates') && <main className="generic-page">
+              <header className="page-heading"><h1>{page === 'positions' ? '岗位管理' : '候选人'}</h1></header>
+              <section className="form-card"><Button type="primary" onClick={onExit}>登录后使用</Button></section>
+            </main>}
           </>
         )}
       </Suspense>
@@ -80,9 +87,8 @@ function DemoWorkspace({ onExit }: { onExit: () => void }) {
   )
 }
 
-type AccountPage = 'knowledge' | 'qa' | 'collector' | 'organize' | 'questions' | 'records'
 type WorkspaceState = {
-  page: AccountPage
+  page: PageKey
   sessionId: string | null
   activeInterviewId: string | null
   interviewReportOpen: boolean
@@ -101,10 +107,7 @@ function readWorkspace(storageKey: string, userId: string): WorkspaceState {
   }
   try {
     const stored = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null')
-    if (stored?.page === 'qa' || stored?.page === 'knowledge' || stored?.page === 'collector' || stored?.page === 'organize' ||
-        stored?.page === 'questions' || stored?.page === 'records') {
-      initial.page = stored.page
-    }
+    initial.page = restoreWorkspacePage(stored?.page)
     if (typeof stored?.sessionId === 'string') initial.sessionId = stored.sessionId
     if (typeof stored?.activeInterviewId === 'string') initial.activeInterviewId = stored.activeInterviewId
     if (stored?.interviewReportOpen === true) initial.interviewReportOpen = true
@@ -133,10 +136,10 @@ function AccountWorkspace({ user, request, logout, signingOut }: {
   const collection = useMemo(() => createCollectionApi(request), [request])
   const questions = useMemo(() => createQuestionApi(request), [request])
   const interviews = useMemo(() => createInterviewApi(request), [request])
+  const recruitment = useMemo(() => createRecruitmentApi(request), [request])
   const tasks = useDocumentTasks(documents)
-  const onInterviewPage = workspace.page === 'questions' || workspace.page === 'records'
-  const module = onInterviewPage ? 'interview'
-    : workspace.page === 'collector' || workspace.page === 'organize' ? 'collect' : 'library'
+  const onSessionPage = workspace.page === 'questions' || workspace.page === 'reports'
+  const module = modules.find(({ pages }) => pages.some(({ key }) => key === workspace.page))?.key ?? 'library'
 
   useEffect(() => {
     try {
@@ -144,10 +147,10 @@ function AccountWorkspace({ user, request, logout, signingOut }: {
     } catch { /* Only restoring the current view requires storage. */ }
   }, [storageKey, workspace])
 
-  function show(page: AccountPage) {
+  function show(page: PageKey) {
     setWorkspace((current) => {
       if (page === current.page) return current
-      if (page === 'questions' || page === 'records') {
+      if (page === 'questions' || page === 'reports') {
         return { ...current, page, activeInterviewId: null, interviewReportOpen: false }
       }
       return { ...current, page }
@@ -197,15 +200,17 @@ function AccountWorkspace({ user, request, logout, signingOut }: {
           materialTaskId={workspace.materialTaskId}
           view={workspace.organization} onView={(organization) => setWorkspace((current) => ({ ...current, organization }))}
           onSelect={chooseMaterials} onCollect={() => show('collector')} onLibrary={() => show('knowledge')} />}
-        {onInterviewPage && workspace.activeInterviewId && <PersonalInterviewSession key={workspace.activeInterviewId}
+        {workspace.page === 'positions' && <PositionsPage api={recruitment} />}
+        {workspace.page === 'candidates' && <CandidatesPage api={recruitment} />}
+        {onSessionPage && workspace.activeInterviewId && <PersonalInterviewSession key={workspace.activeInterviewId}
           api={interviews} interviewId={workspace.activeInterviewId} userId={user.id}
-          initialReport={workspace.interviewReportOpen} exitLabel={workspace.page === 'records' ? '返回整理' : '返回出题'}
+          initialReport={workspace.interviewReportOpen} exitLabel={workspace.page === 'reports' ? '返回报告' : '返回出题'}
           onExit={() => setWorkspace((current) => ({ ...current, activeInterviewId: null, interviewReportOpen: false }))} />}
         {workspace.page === 'questions' && !workspace.activeInterviewId &&
-          <PersonalQuestionsPage api={questions} knowledge={knowledge} documents={documents}
+          <InterviewQuestionsPage api={questions} recruitment={recruitment} knowledge={knowledge} documents={documents}
             userId={user.id} onStartInterview={startInterview} />}
-        {workspace.page === 'records' && !workspace.activeInterviewId &&
-          <PersonalRecordsPage questions={questions} interviews={interviews} userId={user.id} onStart={startInterview}
+        {workspace.page === 'reports' && !workspace.activeInterviewId &&
+          <InterviewReportsPage interviews={interviews}
             onOpen={(id, report = false) => setWorkspace((current) => ({
               ...current, activeInterviewId: id, interviewReportOpen: report,
             }))} />}

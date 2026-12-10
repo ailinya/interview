@@ -4,8 +4,10 @@ export type PageKey =
   | 'qa'
   | 'collector'
   | 'organize'
+  | 'positions'
+  | 'candidates'
   | 'questions'
-  | 'records'
+  | 'reports'
 
 export const modules: {
   key: ModuleKey
@@ -32,8 +34,15 @@ export const modules: {
     key: 'interview',
     label: '模拟面试',
     pages: [
+      { key: 'positions', label: '岗位管理', icon: 'folder' },
+      { key: 'candidates', label: '候选人', icon: 'user' },
       { key: 'questions', label: 'AI 出题', icon: 'spark' },
-      { key: 'records', label: '整理', icon: 'doc' },
+      { key: 'reports', label: '报告', icon: 'doc' },
     ],
   },
 ]
+
+export function restoreWorkspacePage(value: unknown): PageKey {
+  if (value === 'records') return 'reports'
+  return modules.flatMap(({ pages }) => pages).find(({ key }) => key === value)?.key ?? 'knowledge'
+}

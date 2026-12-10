@@ -1,3 +1,4 @@
+import re
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -9,9 +10,15 @@ from app.modules.jobs.models import Job
 from app.modules.jobs.service import JobError, worker_engine
 from app.modules.question_generation.models import GeneratedQuestion, QuestionGeneration
 from app.modules.question_generation.schemas import QuestionContent
-from app.modules.question_generation.service import JOB_KIND, PROMPT_VERSION, validate_source
+from app.modules.question_generation.service import (
+    DIRECTED_PROMPT_VERSION, JOB_KIND, PROMPT_VERSION, resolve_directed_context, validate_source,
+)
 from app.modules.question_generation.workflow import compile_generation
 from app.modules.retrieval import service as retrieval
+
+
+RESUME_CONTEXT_LIMIT = 12000
+EMAIL_ADDRESS = re.compile(r"[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[\w-]+")
 
 
 def process_question_generation_job(job_id: UUID, attempt: int) -> None:
@@ -25,8 +32,22 @@ def process_question_generation_job(job_id: UUID, attempt: int) -> None:
         if generation is None:
             raise JobError("RELATED_RESOURCE_NOT_FOUND", "出题任务配置不存在", retryable=False)
         owner_id, configuration = job.owner_id, generation.configuration
+        try:
+            directed = resolve_directed_context(db, owner_id, configuration)
+        except Problem as problem:
+            if problem.status not in (404, 409):
+                raise
+            raise JobError(problem.code, "岗位或候选人简历已不可用于出题", retryable=False) from None
 
     source = configuration["source"]
+    prompt_version = DIRECTED_PROMPT_VERSION if directed else PROMPT_VERSION
+    context = None
+    if directed:
+        context = {
+            "position": {"name": directed.position_name, "requirements": directed.requirements,
+                         "responsibilities": directed.responsibilities},
+            "resume": EMAIL_ADDRESS.sub("[邮箱已隐藏]", directed.resume_text)[:RESUME_CONTEXT_LIMIT],
+        }
 
     def verify_evidence(db, evidence, *, lock=False):
         try:
@@ -46,10 +67,14 @@ def process_question_generation_job(job_id: UUID, attempt: int) -> None:
             job.stage, job.progress = "preparing_questions", 20
             generation = db.get(QuestionGeneration, job_id)
             generation.model = settings.qwen_chat_model
-            generation.prompt_version = PROMPT_VERSION
+            generation.prompt_version = prompt_version
         if source["type"] == "topic":
             return []
-        query = " ".join(filter(None, (configuration["focus"], configuration["role"], configuration["instructions"])))
+        if directed:
+            query = " ".join(filter(None, (directed.position_name, configuration["focus"],
+                                           directed.requirements, directed.responsibilities)))
+        else:
+            query = " ".join(filter(None, (configuration["focus"], configuration["role"], configuration["instructions"])))
         try:
             evidence = retrieval.knowledge_search(owner_id, source, query or "资料主要概念 原理 实践案例 常见问题")
         except Problem as problem:
@@ -64,7 +89,7 @@ def process_question_generation_job(job_id: UUID, attempt: int) -> None:
         with Session(engine) as db, db.begin():
             verify_evidence(db, evidence)
             generation = db.get(QuestionGeneration, job_id)
-            if generation.model != settings.qwen_chat_model or generation.prompt_version != PROMPT_VERSION:
+            if generation.model != settings.qwen_chat_model or generation.prompt_version != prompt_version:
                 raise JobError("MODEL_CONFIGURATION_CHANGED", "出题模型或提示词已更新，请重试")
             job = db.get(Job, job_id, with_for_update=True)
             job.stage, job.progress = "generating_questions", 45
@@ -87,7 +112,9 @@ def process_question_generation_job(job_id: UUID, attempt: int) -> None:
 
     graph_config = {"configurable": {"thread_id": f"question_generation:{job_id}"}, "recursion_limit": 32}
     with postgres_checkpointer(settings.database_url) as checkpointer:
-        graph = compile_generation(configuration, checkpointer, prepare_evidence, verify_for_generation, persist)
+        graph = compile_generation(
+            configuration, checkpointer, prepare_evidence, verify_for_generation, persist, context=context,
+        )
         snapshot = graph.get_state(graph_config)
         if snapshot.values.get("attempt") != attempt:
             graph.invoke({"attempt": attempt}, graph_config, durability="sync")

@@ -8,15 +8,14 @@ from sqlalchemy.orm import Session
 from app.modules.interviews import service as interview_service
 from app.modules.interviews.models import INTERVIEW_ADVANCE_KIND, Interview, InterviewAnswer, InterviewQuestionSnapshot
 from app.modules.jobs.models import Job, JobDispatch
-from app.modules.question_generation import service as generation_service
 from app.modules.question_generation.models import GeneratedQuestion
 
+from p3_fixtures import seed_legacy_generation
 from test_p0_postgresql import anyio_backend, browser, login, postgres, register  # noqa: F401
 
 
 @pytest.mark.anyio
 async def test_interview_sources_snapshot_order_and_isolate_accounts(postgres, monkeypatch):
-    monkeypatch.setattr(generation_service, "dispatch_job", lambda _job_id: False)
     monkeypatch.setattr(interview_service, "dispatch_job", lambda _job_id: False)
     source = {"type": "topic", "topic": "数据库"}
     generated_ids = [uuid4(), uuid4()]
@@ -26,12 +25,7 @@ async def test_interview_sources_snapshot_order_and_isolate_accounts(postgres, m
             assert (await register(client, name)).status_code == 201
             assert (await login(client, name)).status_code == 200
 
-        new_generation = await owner.post(
-            "questions/generations", json={"source": source, "count": 2, "difficulty": "medium"},
-            headers={"Idempotency-Key": "interview-generation"},
-        )
-        assert new_generation.status_code == 202, new_generation.text
-        generation_id = new_generation.json()["id"]
+        generation_id = str(await seed_legacy_generation(postgres, owner, source, 2))
         from_generation = {"sourceType": "generation", "generationId": generation_id}
 
         async def create(client, data, key):

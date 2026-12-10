@@ -12,11 +12,19 @@ from app.modules.jobs.models import Job
 from app.modules.jobs.service import dispatch_job, enqueue, requeue
 from app.modules.question_generation.models import GeneratedQuestion, QuestionGeneration
 from app.modules.question_generation.schemas import Question, QuestionGenerationCreate, QuestionGenerationStatus
+from app.modules.recruitment.service import get_generation_context
 from app.modules.retrieval import service as retrieval
 
 
 JOB_KIND = "question_generation"
 PROMPT_VERSION = "interview-question-v1"
+DIRECTED_PROMPT_VERSION = "interview-question-directed-v1"
+
+
+def resolve_directed_context(db: Session, owner_id: UUID, configuration: dict):
+    if "positionId" not in configuration:
+        return None
+    return get_generation_context(db, owner_id, UUID(configuration["positionId"]), UUID(configuration["candidateId"]))
 
 
 def validate_source(db: Session, owner_id: UUID, source: dict) -> None:
@@ -95,6 +103,7 @@ def create_generation(
     if replay is not None:
         return QuestionGenerationStatus.model_validate(replay)
     validate_source(db, owner_id, configuration["source"])
+    resolve_directed_context(db, owner_id, configuration)
     db.execute(select(User.id).where(User.id == owner_id).with_for_update()).scalar_one()
     recent = db.scalar(select(func.count()).select_from(Job).where(
         Job.kind == JOB_KIND, Job.owner_id == owner_id,
@@ -105,7 +114,7 @@ def create_generation(
     job = enqueue(db, owner_id=owner_id, kind=JOB_KIND, payload={}, stage="queued")
     db.add(QuestionGeneration(
         id=job.id, configuration=configuration, model=get_settings().qwen_chat_model,
-        prompt_version=PROMPT_VERSION,
+        prompt_version=DIRECTED_PROMPT_VERSION,
     ))
     db.flush()
     return _accept(db, job, replay_key)
@@ -121,6 +130,7 @@ def retry_generation(db: Session, owner_id: UUID, generation_id: UUID, key: str)
         raise Problem(409, "INVALID_STATE", "当前出题任务无法重试")
     generation = db.get(QuestionGeneration, job.id)
     validate_source(db, owner_id, generation.configuration["source"])
+    resolve_directed_context(db, owner_id, generation.configuration)
     requeue(db, job, stage="queued")
     db.flush()
     return _accept(db, job, replay_key)

@@ -12,10 +12,10 @@ from app.modules.interviews.models import INTERVIEW_ADVANCE_KIND, Interview, Int
 from app.modules.interviews.workflow import compile_interview
 from app.modules.jobs.models import Job, JobDispatch
 from app.modules.jobs.service import run_job
-from app.modules.question_generation import service as generations
 from app.modules.question_generation.models import GeneratedQuestion
 from app.workers import interviews as worker
 
+from p3_fixtures import seed_legacy_generation
 from test_p0_postgresql import anyio_backend, browser, login, postgres, register  # noqa: F401
 
 
@@ -33,18 +33,12 @@ def _snapshot(interview_id: UUID):
 
 @pytest.mark.anyio
 async def test_interview_outbox_resumes_after_worker_interruption(postgres, monkeypatch):
-    monkeypatch.setattr(generations, "dispatch_job", lambda _: False)
     monkeypatch.setattr(interviews, "dispatch_job", lambda _: False)
     source = {"type": "topic", "topic": "数据库"}
-    with_generated = {"source": source, "count": 2, "difficulty": "medium"}
     async with browser() as owner:
         assert (await register(owner, "interviewworkflowowner")).status_code == 201
         assert (await login(owner, "interviewworkflowowner")).status_code == 200
-        generation = await owner.post(
-            "questions/generations", json=with_generated, headers={"Idempotency-Key": "graph-questions"},
-        )
-        assert generation.status_code == 202
-        generation_id = UUID(generation.json()["id"])
+        generation_id = await seed_legacy_generation(postgres, owner, source, 2)
         with Session(postgres) as db, db.begin():
             db.get(Job, generation_id).status = "succeeded"
             db.add_all(GeneratedQuestion(

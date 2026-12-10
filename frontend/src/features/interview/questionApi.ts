@@ -9,10 +9,11 @@ export type Difficulty = 'easy' | 'medium' | 'hard'
 export const difficultyLabels: Record<Difficulty, string> = { easy: '基础', medium: '进阶', hard: '挑战' }
 export type QuestionSource = KnowledgeScope | { type: 'topic'; topic: string }
 export type QuestionGenerationInput = {
-  source: QuestionSource
+  positionId: string
+  candidateId: string
+  source: KnowledgeScope
   count: number
   difficulty: Difficulty
-  role?: string
   focus?: string
   instructions?: string
 }

@@ -131,15 +131,10 @@ def provider_article(source_numbers):
     "并发更新参见 [999]。",
     "并发更新参见 [1, 999]。",
     "并发更新参见 [^999]。",
-    "参见 [原资料](https://invented.example.com/)。",
-    "参见 [原资料](https://example.com/unrelated)。",
     "参见 [原资料][notes]。\n\n[notes]: <https://invented.example.com/>",
     "原始段落。\n\n[1]: https://invented.example.com/",
-    "参见 <https://invented.example.com/>。",
-    "参见 https://invented.example.com/。",
-    "参见 www.invented.example.com。",
-    "参见 www.invented.unknowntld。",
-    "参见 [原资料](https&#58;//invented.example.com/)。",
+    "参见 [999](https://invented.example.com/)。",
+    "参见 ![图片](https://invented.example.com/image.png)。",
 ])
 def test_organization_rejects_invented_markdown_citations(monkeypatch, markdown):
     from app.modules.jobs.service import JobError
@@ -171,6 +166,86 @@ def test_organization_accepts_numeric_code_examples_and_appends_original_source(
     assert generation.append_sources(article.markdown, sources).endswith(
         "\n\n## 引用来源\n\n- [1] [真实来源](<https://example.com>)\n"
     )
+
+
+@pytest.mark.parametrize(("defect", "feedback"), [
+    ("provider_json", "JSON"),
+    ("schema", "JSON"),
+    ("section", "source_numbers"),
+    ("markdown_citation", "编号"),
+    ("reference_definition", "链接"),
+    ("open_fence", "代码块"),
+])
+def test_organization_regenerates_invalid_draft_with_validation_feedback(monkeypatch, defect, feedback):
+    from app.modules.jobs.service import JobError
+    from app.modules.organization import generation
+
+    responses = {
+        "schema": {**provider_article([1]), "tags": []},
+        "section": provider_article([999]),
+        "markdown_citation": {**provider_article([1]), "markdown": "旧网页脚注 [^999]。"},
+        "reference_definition": {
+            **provider_article([1]), "markdown": "参见 [其他网站][docs]。\n\n[docs]: https://invented.example/",
+        },
+        "open_fence": {**provider_article([1]), "markdown": "示例\n\n```python\nx = 1"},
+    }
+    calls = []
+
+    def respond(schema, messages, **_):
+        assert schema is generation.GeneratedArticle
+        calls.append(json.loads(messages[1][1]))
+        if len(calls) == 1:
+            if defect == "provider_json":
+                raise JobError("MODEL_RESPONSE_INVALID", "模型响应格式不符合预期")
+            return responses[defect]
+        return provider_article([1])
+
+    monkeypatch.setattr(generation.qwen, "structured_response", respond)
+    configuration = {"title": "事务"}
+    sources = [{"number": 1, "title": "真实来源", "body": "代码", "url": "https://example.com"}]
+
+    article = generation.generate_article(configuration, sources)
+
+    assert article.markdown == provider_article([1])["markdown"]
+    assert len(calls) == 2
+    assert calls[0] == {"configuration": configuration, "materials": sources}
+    assert calls[1]["configuration"] == configuration
+    assert calls[1]["materials"] == sources
+    assert feedback in calls[1]["validationFeedback"]
+
+
+@pytest.mark.parametrize(("raw", "cleaned"), [
+    ("在 AGENTS.md 和 SOUL.md 中配置智能体。", "在 AGENTS.md 和 SOUL.md 中配置智能体。"),
+    ("参见 [**项目文档**](https://invented.example.com/)。", "参见 **项目文档**。"),
+    ('参见 [项目文档](<https://example.com/unrelated> "标题")。', "参见 项目文档。"),
+    ("参见 [配置文件](config.toml)。", "参见 配置文件。"),
+    ("参见 [接口](https://example.com/function(test))。", "参见 接口。"),
+    ("参见 [原资料](https&#58;//invented.example.com/)。", "参见 原资料。"),
+    ("参见 [1](https://invented.example.com/)。", "参见 [1]。"),
+    ("项目文档 <https://invented.example.com/> 见 [1]。", "项目文档  见 [1]。"),
+    ("项目文档 https://invented.example.com/。", "项目文档 。"),
+    ("项目文档 www.invented.unknowntld。", "项目文档 。"),
+])
+def test_organization_removes_unselected_links_without_regenerating(monkeypatch, raw, cleaned):
+    from app.modules.organization import generation
+
+    preserved = (
+        "\n\n参见[已选素材](https://example.com) 和 `[项目文档](https://invented.example.com/)`。"
+        "\n\n```markdown\n[项目文档](https://invented.example.com/)\n```"
+    )
+    calls = []
+
+    def respond(*_, **__):
+        calls.append(1)
+        return {**provider_article([1]), "markdown": raw + preserved}
+
+    monkeypatch.setattr(generation.qwen, "structured_response", respond)
+    sources = [{"number": 1, "title": "真实来源", "body": "正文", "url": "https://example.com"}]
+
+    article = generation.generate_article({"title": "示例"}, sources)
+
+    assert article.markdown == cleaned + preserved
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("digest_first", [False, True])
@@ -405,7 +480,7 @@ async def test_organization_retry_snapshot_and_concurrent_article_updates(
         assert schema is generation.GeneratedArticle
         payload = json.loads(messages[1][1])
         provider_inputs.append(payload)
-        if len(provider_inputs) == 1:
+        if len(provider_inputs) <= 2:
             return provider_article([999])
         return provider_article([1, 2])
 
@@ -448,16 +523,17 @@ async def test_organization_retry_snapshot_and_concurrent_article_updates(
         assert retried.status_code == 202 and retried.json()["status"] == "pending"
         assert (await owner.post(retry_url, headers={"Idempotency-Key": "retry"})).json() == retried.json()
         run_job(task_id, 1)
-        assert len(provider_inputs) == 1
-        run_job(task_id, 2)
-        run_job(task_id, 2)
         assert len(provider_inputs) == 2
-        assert provider_inputs[0] == provider_inputs[1]
-        assert provider_inputs[1]["configuration"] == {
+        run_job(task_id, 2)
+        run_job(task_id, 2)
+        assert len(provider_inputs) == 3
+        assert "source_numbers" in provider_inputs[1]["validationFeedback"]
+        assert provider_inputs[0] == provider_inputs[2]
+        assert provider_inputs[2]["configuration"] == {
             "title": "事务笔记", "instructions": "保留出处", "focus": "隔离级别",
             "outline": ["场景", "总结"],
         }
-        assert [item["body"] for item in provider_inputs[1]["materials"]] == ["来源二 原始正文", "来源一 原始正文"]
+        assert [item["body"] for item in provider_inputs[2]["materials"]] == ["来源二 原始正文", "来源一 原始正文"]
         task = (await owner.get(task_url)).json()
         assert task["status"] == "succeeded"
         assert (await owner.post(retry_url, headers={"Idempotency-Key": "retry-again"})).status_code == 409

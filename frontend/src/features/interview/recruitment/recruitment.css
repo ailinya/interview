@@ -1,0 +1,83 @@
+.recruitment-form {
+  max-width: 720px;
+}
+
+.recruitment-form .ant-alert,
+.recruitment-form .ant-empty {
+  margin-block-end: 16px;
+}
+
+.recruitment-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.recruitment-form-row .ant-input-number {
+  width: 100%;
+}
+
+.recruitment-file-field {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-block-end: 24px;
+}
+
+.recruitment-file-field p {
+  margin: 0;
+  color: #a42622;
+}
+
+.recruitment-list,
+.recruitment-candidate-detail {
+  display: grid;
+  gap: 12px;
+}
+
+.recruitment-list .ant-select {
+  min-width: 150px;
+}
+
+.recruitment-list li > .ant-btn,
+.recruitment-list li > .ant-select,
+.recruitment-list > .ant-btn {
+  justify-self: start;
+}
+
+.recruitment-details {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.recruitment-details > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.recruitment-details dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.recruitment-resume-editor {
+  max-height: min(48vh, 440px);
+  padding: 16px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.65;
+}
+
+.recruitment-resume-editor > * {
+  margin: 0;
+}
+
+.recruitment-resume-editor > * + * {
+  margin-block-start: 12px;
+}

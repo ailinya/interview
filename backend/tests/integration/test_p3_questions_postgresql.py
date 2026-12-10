@@ -1,4 +1,6 @@
+import json
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
@@ -14,6 +16,7 @@ from app.modules.question_generation import service
 from app.modules.retrieval import service as retrieval
 from app.modules.saved_questions.models import QuestionSet
 
+from p3_fixtures import seed_legacy_generation
 from test_p0_postgresql import browser, login, postgres, register  # noqa: F401
 
 
@@ -26,9 +29,10 @@ def draft(prompt, citation_numbers=()):
     }
 
 
-async def start(http, key, *, source=None, count=2):
+async def start(http, key, *, source, position_id, candidate_id, count=1):
     return await http.post("questions/generations", json={
-        "source": source or {"type": "topic", "topic": "数据库事务"}, "count": count, "difficulty": "medium",
+        "source": source, "count": count, "difficulty": "medium",
+        "positionId": str(position_id), "candidateId": str(candidate_id),
     }, headers={"Idempotency-Key": key})
 
 
@@ -50,13 +54,8 @@ async def test_topic_generation_retry_and_ordered_question_library(postgres, mon
         for client, name in [(owner, "questionowner"), (other, "questionother")]:
             assert (await register(client, name)).status_code == 201
             assert (await login(client, name)).status_code == 200
-        accepted = await start(owner, "topic")
-        assert accepted.status_code == 202, accepted.text
-        generation_id = accepted.json()["id"]
+        generation_id = str(await seed_legacy_generation(postgres, owner, {"type": "topic", "topic": "数据库事务"}, 2))
         path = f"questions/generations/{generation_id}"
-        assert accepted.headers["Location"] == f"/api/v1/{path}"
-        assert (await start(owner, "topic")).json() == accepted.json()
-        assert (await start(owner, "topic", count=1)).status_code == 409
         assert (await other.get(path)).status_code == 404
         run_job(UUID(generation_id), 1)
         failed = (await owner.get(path)).json()
@@ -115,6 +114,10 @@ async def test_topic_generation_retry_and_ordered_question_library(postgres, mon
 @pytest.mark.anyio
 async def test_document_question_revalidates_published_evidence(postgres, monkeypatch):
     monkeypatch.setattr(service, "dispatch_job", lambda _: False)
+    monkeypatch.setattr(service, "get_generation_context", lambda *_: SimpleNamespace(
+        position_name="后端工程师", requirements="理解事务隔离", responsibilities="维护订单服务",
+        resume_text="曾开发订单服务。联系地址 test@example.com。",
+    ))
     async with browser() as owner, browser() as other:
         for client, name in [(owner, "questionsourceowner"), (other, "questionsourceother")]:
             assert (await register(client, name)).status_code == 201
@@ -138,19 +141,31 @@ async def test_document_question_revalidates_published_evidence(postgres, monkey
             ))
             document.published_version_id = version_id
 
-        def search(owner_id, scope, _query):
+        def search(owner_id, scope, query):
+            assert "后端工程师" in query and "理解事务隔离" in query and "维护订单服务" in query
             with Session(postgres) as db:
                 rows = retrieval._authorized_chunks(db, owner_id, scope, [chunk_id])
                 return [retrieval._citation(*row) for row in rows]
 
         monkeypatch.setattr(retrieval, "knowledge_search", search)
         source = {"type": "document", "documentId": str(document_id)}
-        assert (await start(other, "cross", source=source, count=1)).status_code == 404
-        accepted = await start(owner, "document-good", source=source, count=1)
+        context_ids = {"position_id": uuid4(), "candidate_id": uuid4()}
+        assert (await start(other, "cross", source=source, **context_ids)).status_code == 404
+        accepted = await start(owner, "document-good", source=source, **context_ids)
         assert accepted.status_code == 202, accepted.text
+        assert accepted.headers["Location"] == f"/api/v1/questions/generations/{accepted.json()['id']}"
+        assert (await start(owner, "document-good", source=source, **context_ids)).json() == accepted.json()
+        assert (await start(owner, "document-good", source=source, count=2, **context_ids)).status_code == 409
         first_id = UUID(accepted.json()["id"])
-        monkeypatch.setattr(qwen, "structured_response", lambda schema, *_args, **_kwargs:
-                            schema.model_validate({"questions": [draft("什么是原子性？", [1])]}))
+
+        def generate(schema, messages, **_):
+            payload = json.loads(messages[1][1])
+            assert payload["position"]["name"] == "后端工程师"
+            assert "曾开发订单服务" in payload["resume"] and "@example.com" not in payload["resume"]
+            assert "原子性" in payload["evidence"][0]["excerpt"]
+            return schema.model_validate({"questions": [draft("什么是原子性？", [1])]})
+
+        monkeypatch.setattr(qwen, "structured_response", generate)
         run_job(first_id, 1)
         result = (await owner.get(f"questions/generations/{first_id}")).json()
         assert result["questions"][0]["citations"][0]["documentVersionId"] == str(version_id), result
@@ -161,7 +176,7 @@ async def test_document_question_revalidates_published_evidence(postgres, monkey
             return schema.model_validate({"questions": [draft("什么是原子性？", [1])]})
 
         monkeypatch.setattr(qwen, "structured_response", unpublish)
-        second = await start(owner, "document-changed", source=source, count=1)
+        second = await start(owner, "document-changed", source=source, **context_ids)
         second_id = UUID(second.json()["id"])
         run_job(second_id, 1)
         failed = (await owner.get(f"questions/generations/{second_id}")).json()
@@ -178,9 +193,7 @@ async def test_question_set_reads_stay_coherent_during_delete(postgres, monkeypa
     async with browser() as owner:
         assert (await register(owner, "questionsetconcurrent")).status_code == 201
         assert (await login(owner, "questionsetconcurrent")).status_code == 200
-        accepted = await start(owner, "topic", count=1)
-        assert accepted.status_code == 202
-        generation_id = UUID(accepted.json()["id"])
+        generation_id = await seed_legacy_generation(postgres, owner, {"type": "topic", "topic": "数据库事务"}, 1)
         run_job(generation_id, 1)
         question_id = (await owner.get(f"questions/generations/{generation_id}")).json()["questions"][0]["id"]
         for route in ("detail", "list"):

@@ -13,7 +13,7 @@
 | P2 | 采集网页、查看工具记录、收藏、生成和编辑 Markdown、按指定版本入库 | 采集任务、工具调用、素材、整理任务、文章及版本 |
 | P3 | 生成题目、保存并编排题目集、文字和录音作答、续答、读取报告 | 生成任务、题目、题目集、场次、录音、回答、转写、评审 |
 
-文章入库复用 P1 的文档索引，资料出题复用 P1 的检索。题目集和生成结果均可创建场次。P3 的主题出题与文字作答可独立于文档和音频联调。
+文章入库复用 P1 的文档索引，定向出题复用 P1 的检索。题目集和生成结果均可创建场次，文字作答和面试评估可在没有音频的场次联调。
 
 ## HTTP 约定
 
@@ -51,7 +51,7 @@
 - 问答采用持久化轮次和轮询。每个会话同时执行一轮，文件夹问答覆盖可访问的后代。浏览器可从轮次接口拿到最终答复。
 - 删除知识库或目录时要求容器为空。知识库名称按账号判重，目录名称按同一知识库及父级判重。新增的字段长度、题量和批量数量在 Schema 中标注。
 - 已保存的文章使用 ETag 做自动保存的并发保护。文件通过短期签名地址打开。具体文件支持格式、体积、视频分段及 ASR 音频限制由服务联调确认。Mem0 的用户界面按跨会话记忆的启用需求另行确定。
-- P3 出题采用 PRD 的知识库、目录、文档和主题四类输入。原型中的网页链接出题选项须先确认业务范围。
+- P3 新出题任务提交 `positionId`、`candidateId` 和知识库、文件夹或文档范围。候选人须匹配岗位且简历解析成功。历史资料和主题任务可按原配置查询和重试。
 
 ## 规范依据
 
@@ -144,11 +144,23 @@
 | P2 | GET | `/articles/{articleId}/versions/{articleVersionId}` | 读取指定版本正文及原始来源 | `getArticleVersion` |
 | P2 | POST | `/articles/{articleId}/imports` | 把指定文章版本导入已选目录 | `importArticleVersion` |
 
+### 岗位与候选人（7）
+
+| 阶段 | 方法 | 路径 | 用途 | operationId |
+| --- | --- | --- | --- | --- |
+| P3 | GET | `/positions` | 浏览和筛选本账号的岗位 | `listInterviewPositions` |
+| P3 | POST | `/positions` | 新建岗位 | `createInterviewPosition` |
+| P3 | PATCH | `/positions/{positionId}` | 更新岗位状态 | `updateInterviewPositionStatus` |
+| P3 | GET | `/candidates` | 按岗位或解析状态查询候选人 | `listInterviewCandidates` |
+| P3 | POST | `/candidates` | 上传候选人资料和 PDF 或 DOCX 简历 | `uploadInterviewCandidate` |
+| P3 | GET | `/candidates/{candidateId}` | 读取候选人和已解析正文 | `getInterviewCandidate` |
+| P3 | POST | `/candidates/{candidateId}/retry` | 重试简历解析 | `retryInterviewCandidateResume` |
+
 ### 出题与题目集（13）
 
 | 阶段 | 方法 | 路径 | 操作 | operationId |
 | --- | --- | --- | --- | --- |
-| P3 | POST | `/questions/generations` | 按资料范围或主题提交出题任务 | `createQuestionGeneration` |
+| P3 | POST | `/questions/generations` | 按岗位、候选人和知识资料提交定向出题任务 | `createQuestionGeneration` |
 | P3 | GET | `/questions/generations/{generationId}` | 查询出题进度和生成结果 | `getQuestionGeneration` |
 | P3 | POST | `/questions/generations/{generationId}/retry` | 重试失败的出题任务 | `retryQuestionGeneration` |
 | P3 | GET | `/saved-questions` | 搜索和筛选已保存题目 | `listSavedQuestions` |

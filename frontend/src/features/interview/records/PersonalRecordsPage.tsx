@@ -1,16 +1,10 @@
-import { Alert, Button, Segmented, Select, Tag } from 'antd'
-import { useCallback, useRef, useState } from 'react'
-import { ApiError, describeApiError } from '../../../services/apiClient'
+import { Button, Select, Tag } from 'antd'
+import { useCallback, useState } from 'react'
 import { formatCollectionDate, ListFeedback } from '../../collection/CollectionFeedback'
-import { readSession, saveSession, usePagedList, useRequestLifetime } from '../../collection/collectionHooks'
-import { interviewStatusLabels, type InterviewApi, type InterviewCreate, type InterviewStatus } from '../interviewApi'
-import type { QuestionApi } from '../questionApi'
-import { SavedQuestionsPanel } from './SavedQuestionsPanel'
-import { QuestionSetsPanel } from './QuestionSetsPanel'
+import { usePagedList } from '../../collection/collectionHooks'
+import { interviewStatusLabels, type InterviewApi, type InterviewStatus } from '../interviewApi'
 import '../question-generation/personal-questions.css'
 import './personal-records.css'
-
-type Category = 'sets' | 'questions' | 'interviews'
 
 function InterviewRecords({ api, onOpen }: {
   api: InterviewApi
@@ -48,57 +42,12 @@ function InterviewRecords({ api, onOpen }: {
   </section>
 }
 
-export default function PersonalRecordsPage({ questions, interviews, onOpen, onStart, userId }: {
-  questions: QuestionApi
+export default function InterviewReportsPage({ interviews, onOpen }: {
   interviews: InterviewApi
   onOpen: (id: string, report?: boolean) => void
-  onStart: (input: InterviewCreate, key: string) => Promise<void>
-  userId: string
 }) {
-  const storageKey = `zhiyu.interview.records-tab.${userId}`
-  const [category, setCategory] = useState<Category>(() => readSession(storageKey, 'sets'))
-  const [starting, setStarting] = useState(false)
-  const [startError, setStartError] = useState('')
-  const busy = useRef(false)
-  const keys = useRef(new Map<string, string>())
-  const lifetime = useRequestLifetime()
-
-  async function start(input: InterviewCreate) {
-    if (busy.current) return
-    const signal = lifetime.current?.signal
-    const scope = JSON.stringify(input)
-    const key = keys.current.get(scope) ?? crypto.randomUUID()
-    keys.current.set(scope, key)
-    busy.current = true
-    setStarting(true)
-    setStartError('')
-    try {
-      await onStart(input, key)
-      keys.current.delete(scope)
-    } catch (failure) {
-      if (failure instanceof ApiError && failure.status < 500) keys.current.delete(scope)
-      if (!signal?.aborted) setStartError(describeApiError(failure))
-    } finally {
-      busy.current = false
-      if (!signal?.aborted) setStarting(false)
-    }
-  }
-
-  return <main className="generic-page personal-questions" data-testid="personal-interview-records">
-    <header className="page-heading with-tabs">
-      <h1>面试整理</h1>
-      <Segmented<Category> aria-label="记录分类" value={category} disabled={starting}
-        options={[{ value: 'sets', label: '题单' }, { value: 'questions', label: '已保存题目' },
-          { value: 'interviews', label: '面试记录' }]}
-        onChange={(next) => {
-          setCategory(next)
-          setStartError('')
-          saveSession(storageKey, next)
-        }} />
-    </header>
-    {startError && <Alert type="error" showIcon title={startError} />}
-    {category === 'sets' && <QuestionSetsPanel api={questions} starting={starting} onStart={start} />}
-    {category === 'questions' && <SavedQuestionsPanel api={questions} starting={starting} onStart={start} />}
-    {category === 'interviews' && <InterviewRecords api={interviews} onOpen={onOpen} />}
+  return <main className="generic-page personal-questions" data-testid="personal-interview-reports">
+    <header className="page-heading"><h1>报告</h1></header>
+    <InterviewRecords api={interviews} onOpen={onOpen} />
   </main>
 }

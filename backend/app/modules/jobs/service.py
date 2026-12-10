@@ -15,7 +15,7 @@ ACTIVE_STATES = ("pending", "running")
 REPUBLISH_AFTER = timedelta(minutes=5)
 BACKGROUND_RETRY_AFTER = timedelta(seconds=30)
 BACKGROUND_ATTEMPTS = 5
-BACKGROUND_RETRY_KINDS = ("document_cleanup", "interview_advance")
+BACKGROUND_RETRY_KINDS = ("document_cleanup", "interview_advance", "resume_cleanup")
 
 
 class JobError(Exception):
@@ -204,4 +204,12 @@ def _handler_for(kind: str):
         from app.workers.evaluation import process_evaluation_job
 
         return process_evaluation_job
+    if kind == "resume_parse":
+        from app.workers.resumes import process_resume_parse
+
+        return process_resume_parse
+    if kind == "resume_cleanup":
+        from app.workers.resumes import process_resume_cleanup
+
+        return process_resume_cleanup
     raise JobError("UNKNOWN_JOB_KIND", "任务类型不受支持", retryable=False)

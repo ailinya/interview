@@ -23,17 +23,19 @@ class TopicSource(RequestModel):
 
 
 QuestionSource = Annotated[TopicSource | KnowledgeBaseScope | FolderScope | DocumentScope, Field(discriminator="type")]
+DirectedQuestionSource = Annotated[KnowledgeBaseScope | FolderScope | DocumentScope, Field(discriminator="type")]
 
 
 class QuestionGenerationCreate(RequestModel):
-    source: QuestionSource
+    position_id: UUID
+    candidate_id: UUID
+    source: DirectedQuestionSource
     count: int = Field(ge=1, le=30, strict=True)
     difficulty: Difficulty
-    role: str = Field(default="", max_length=120)
     focus: str = Field(default="", max_length=1000)
     instructions: str = Field(default="", max_length=4000)
 
-    @field_validator("role", "focus", "instructions")
+    @field_validator("focus", "instructions")
     @classmethod
     def validate_option(cls, value: str) -> str:
         return without_nul(value)

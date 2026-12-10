@@ -14,16 +14,16 @@ from app.modules.interviews import service as interviews, transcription
 from app.modules.interviews.models import INTERVIEW_ADVANCE_KIND, Interview, InterviewAudio
 from app.modules.jobs.models import Job
 from app.modules.jobs.service import JobError, run_job
-from app.modules.question_generation import service as generations
 from app.modules.question_generation.models import GeneratedQuestion
 from app.workers import transcription as worker
 
+from p3_fixtures import seed_legacy_generation
 from test_p0_postgresql import anyio_backend, browser, login, postgres, register  # noqa: F401
 
 
 @pytest.mark.anyio
 async def test_transcription_retry_uses_same_audio_and_protects_correction(postgres, monkeypatch):
-    for service in (generations, interviews, transcription, worker):
+    for service in (interviews, transcription, worker):
         monkeypatch.setattr(service, "dispatch_job", lambda _: False)
     original_keys = []
     started = Event()
@@ -50,11 +50,7 @@ async def test_transcription_retry_uses_same_audio_and_protects_correction(postg
         for client, name in [(owner, "transcriptionowner"), (other, "transcriptionforeign")]:
             assert (await register(client, name)).status_code == 201
             assert (await login(client, name)).status_code == 200
-        generation = await owner.post("questions/generations", json={
-            "source": source, "count": 2, "difficulty": "medium",
-        }, headers={"Idempotency-Key": "asr-generation"})
-        assert generation.status_code == 202
-        generation_id = UUID(generation.json()["id"])
+        generation_id = await seed_legacy_generation(postgres, owner, source, 2)
         with Session(postgres) as db, db.begin():
             db.get(Job, generation_id).status = "succeeded"
             db.add_all(GeneratedQuestion(

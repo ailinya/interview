@@ -13,6 +13,7 @@ from app.modules.knowledge_base import models as knowledge_models  # noqa: F401
 from app.modules.knowledge_chat import models as chat_models  # noqa: F401
 from app.modules.organization import models as organization_models  # noqa: F401
 from app.modules.question_generation import models as generation_models  # noqa: F401
+from app.modules.recruitment import models as recruitment_models  # noqa: F401
 from app.modules.saved_questions import models as question_models  # noqa: F401
 
 database_url = get_settings().database_url
